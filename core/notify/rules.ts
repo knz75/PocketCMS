@@ -6,15 +6,17 @@ import type { FieldError } from "../registry/types";
 import type { BlockSpec } from "../declarative/spec";
 import { getRecord, resolveRefs, type RecordRow } from "../declarative/records";
 import { CHAT, EMAIL, isSendError, send, type Channel } from "./channels";
+import { ACTION_SHORT, ActionError, cleanParams, RULE_ACTIONS, runAction, type ActionJob, type ActionParams, type RuleAction } from "../automation/actions";
 
 // Правила: «когда в блоке случилось событие - сообщить в Telegram или на почту».
 // Работают поверх шины событий и не мешают ей: правило ставит сообщение в очередь
 // (notifications), отправка идёт отдельно, со своими повторами. Сбой Telegram или почты
 // не ломает сохранение записи, а посетитель не ждёт отправки.
 
-export type RuleEvent = "created" | "created_site" | "status_changed" | "updated" | "date" | "stage_age" | "paid" | "pay_claimed";
+export type RuleEvent = "created" | "created_site" | "created_inbox" | "status_changed" | "updated" | "date" | "stage_age" | "paid" | "pay_claimed";
 export const RULE_EVENTS: { key: RuleEvent; label: string }[] = [
   { key: "created_site", label: "новая запись с сайта (заявка из формы)" },
+  { key: "created_inbox", label: "новая запись из почты или вебхука" },
   { key: "created", label: "любая новая запись" },
   { key: "status_changed", label: "смена статуса" },
   { key: "updated", label: "запись изменили" },
@@ -32,7 +34,11 @@ export interface Rule {
   block_id: string;
   event: RuleEvent;
   stage: string | null;
-  channel: Channel;
+  /** Что сделать: сообщить владельцу (notify) или действие (письмо клиенту, статус, поле, ИИ, вебхук) */
+  action: RuleAction;
+  params: ActionParams;
+  /** telegram | email; у действий: email (письмо клиенту), webhook, action */
+  channel: Channel | "webhook" | "action";
   target: string;
   template: string | null;
   /** date: поле с датой */
@@ -80,22 +86,27 @@ export async function cleanRule(raw: unknown): Promise<{ ok: true; rule: Omit<Ru
     days = Number(b.days);
     if (!Number.isInteger(days) || days < 1 || days > 365) errors.push({ field: "days", message: "От 1 до 365 дней" });
   }
-  const channel = String(b.channel ?? "") as Channel;
-  if (channel !== "telegram" && channel !== "email") errors.push({ field: "channel", message: "Выберите, куда сообщать" });
-  let target = String(b.target ?? "").trim();
-  if (channel === "telegram" && !CHAT.test(target)) errors.push({ field: "target", message: "Выберите чат Telegram" });
-  if (channel === "email") {
+  const action = (String(b.action ?? "notify") || "notify") as RuleAction;
+  if (!RULE_ACTIONS.some((a) => a.key === action)) errors.push({ field: "action", message: "Выберите, что сделать" });
+  const { params, errors: pe } = action === "notify" ? { params: {}, errors: [] } : cleanParams(action, b.params, spec);
+  errors.push(...pe);
+  const channel = (action === "notify" ? String(b.channel ?? "") : action === "email_client" ? "email" : action === "webhook" ? "webhook" : "action") as Rule["channel"];
+  if (action === "notify" && channel !== "telegram" && channel !== "email") errors.push({ field: "channel", message: "Выберите, куда сообщать" });
+  let target = action === "notify" ? String(b.target ?? "").trim() : action === "email_client" ? (params.field ?? "") : action === "webhook" ? (params.url ?? "") : action;
+  if (action === "notify" && channel === "telegram" && !CHAT.test(target)) errors.push({ field: "target", message: "Выберите чат Telegram" });
+  if (action === "notify" && channel === "email") {
     const list = target.split(/[,;\s]+/).filter(Boolean);
     if (!list.length || list.length > 5 || !list.every((x) => EMAIL.test(x))) errors.push({ field: "target", message: "Укажите от 1 до 5 адресов e-mail через запятую" });
     target = list.join(", ");
   }
   const template = typeof b.template === "string" && b.template.trim() ? b.template.trim().slice(0, 2000) : null;
+  if (action === "email_client" && !template) errors.push({ field: "template", message: "Напишите текст письма" });
   const stageLabel = stage ? spec?.statuses?.find((s) => s.key === stage)?.label : null;
   const title =
     String(b.title ?? "").trim().slice(0, 100) ||
-    (spec ? autoTitle(spec, event, stageLabel ?? null, field, days) : "Правило");
+    (spec ? autoTitle(spec, event, stageLabel ?? null, field, days) + (action !== "notify" && ACTION_SHORT[action] ? ` → ${ACTION_SHORT[action]}` : "") : "Правило");
   if (errors.length) return { ok: false, errors };
-  return { ok: true, rule: { title, enabled: b.enabled !== false, block_id: spec!.id, event, stage, channel, target, template, field, days } };
+  return { ok: true, rule: { title, enabled: b.enabled !== false, block_id: spec!.id, event, stage, action, params, channel, target, template, field, days } };
 }
 
 function autoTitle(spec: BlockSpec, event: RuleEvent, stageLabel: string | null, field: string | null, days: number | null): string {
@@ -120,20 +131,20 @@ export async function saveRule(raw: unknown): Promise<{ ok: true; id: string } |
   // Такое же правило уже есть - второе слало бы те же сообщения дважды.
   const [dup] = await sql()`
     select id from rules where block_id = ${r.block_id} and event = ${r.event} and stage is not distinct from ${r.stage}
-      and field is not distinct from ${r.field} and days is not distinct from ${r.days}
+      and field is not distinct from ${r.field} and days is not distinct from ${r.days} and action = ${r.action} and params = ${sql().json(r.params as never)}
       and channel = ${r.channel} and target = ${r.target} and id::text is distinct from ${typeof id === "string" ? id : null}`;
   if (dup) return { ok: false, errors: [{ field: "_", message: "Такое правило уже есть" }] };
   if (typeof id === "string" && id) {
     const [u] = await sql()`
       update rules set title = ${r.title}, enabled = ${r.enabled}, block_id = ${r.block_id}, event = ${r.event}, stage = ${r.stage},
-        channel = ${r.channel}, target = ${r.target}, template = ${r.template}, field = ${r.field}, days = ${r.days}
+        action = ${r.action}, params = ${sql().json(r.params as never)}, channel = ${r.channel}, target = ${r.target}, template = ${r.template}, field = ${r.field}, days = ${r.days}
       where id::text = ${id} returning id`;
     if (!u) return { ok: false, errors: [{ field: "_", message: "Правило не найдено" }] };
     return { ok: true, id: u.id as string };
   }
   const [n] = await sql()`
-    insert into rules (title, enabled, block_id, event, stage, channel, target, template, field, days)
-    values (${r.title}, ${r.enabled}, ${r.block_id}, ${r.event}, ${r.stage}, ${r.channel}, ${r.target}, ${r.template}, ${r.field}, ${r.days}) returning id`;
+    insert into rules (title, enabled, block_id, event, stage, action, params, channel, target, template, field, days)
+    values (${r.title}, ${r.enabled}, ${r.block_id}, ${r.event}, ${r.stage}, ${r.action}, ${sql().json(r.params as never)}, ${r.channel}, ${r.target}, ${r.template}, ${r.field}, ${r.days}) returning id`;
   return { ok: true, id: n.id as string };
 }
 
@@ -162,6 +173,7 @@ function plain(v: unknown, f: BlockSpec["fields"][number], refs: Record<string, 
   if (v === null || v === undefined || v === "") return "";
   if (f.type === "checkbox") return v ? "да" : "нет";
   if (f.type === "image") return "";
+  if (f.type === "file") return "📎";
   if (f.type === "ref") return refs[String(v)]?.title ?? "";
   if (f.type === "number") return `${Number(v).toLocaleString("ru-RU")}${f.suffix ? " " + f.suffix : ""}`;
   const s = String(v)
@@ -220,6 +232,29 @@ export async function renderMessage(
 
 // ---------- обработка ----------
 
+/** Что поставить в очередь по правилу: сообщение владельцу, письмо клиенту или задание-действие. */
+async function queueItem(
+  r: Rule,
+  spec: BlockSpec,
+  rec: RecordRow,
+  payload: Record<string, unknown>
+): Promise<{ channel: string; target: string; subject: string; body: string; skip?: string }> {
+  const action = r.action ?? "notify";
+  if (action === "notify") return { channel: r.channel, target: r.target, ...(await renderMessage(spec, rec, r, payload)) };
+  if (action === "email_client") {
+    const to = String(rec.data[r.params?.field ?? ""] ?? "").trim();
+    const body = (await renderMessage(spec, rec, r, payload)).body;
+    const subject = (await renderMessage(spec, rec, { ...r, template: r.params?.subject ?? "" }, payload)).body.slice(0, 200) || spec.title;
+    return { channel: "email", target: to || "-", subject, body, ...(EMAIL.test(to) ? {} : { skip: "В записи нет e-mail клиента" }) };
+  }
+  const job: ActionJob = { action, block: spec.id, record: rec.id, rule: r.id, params: r.params ?? {} };
+  if (action === "webhook") {
+    const { subject } = await renderMessage(spec, rec, { ...r, template: null }, payload);
+    job.payload = { event: r.event, block: spec.id, block_title: spec.title, record: { id: rec.id, data: rec.data, stage: rec.stage, status: rec.status, created_at: rec.created_at }, summary: subject };
+  }
+  return { channel: action === "webhook" ? "webhook" : "action", target: action === "webhook" ? (r.params?.url ?? "") : action, subject: r.title.slice(0, 200), body: JSON.stringify(job) };
+}
+
 /**
  * Просмотреть новые события и поставить сообщения в очередь. Курсор забирается
  * атомарно: два процесса не возьмут одни и те же события.
@@ -248,37 +283,41 @@ export async function collect(): Promise<number> {
       (r) =>
         r.block_id === blockId &&
         new Date(r.created_at) <= new Date(ev.created_at as string) &&
-        (r.event === kind || (r.event === "created_site" && kind === "created" && payload.source === "site")) &&
-        (r.event !== "status_changed" || !r.stage || payload.to === r.stage)
+        (r.event === kind ||
+          (r.event === "created_site" && kind === "created" && payload.source === "site") ||
+          (r.event === "created_inbox" && kind === "created" && (payload.source === "mail" || payload.source === "webhook"))) &&
+        (r.event !== "status_changed" || !r.stage || payload.to === r.stage) &&
+        // Изменения, сделанные самим правилом, не запускают «запись изменили» и не запускают то же правило: без зацикливания.
+        !(payload.by_rule && (r.event === "updated" || payload.by_rule === r.id))
     );
     if (!matching.length) continue;
     const spec = all.get(blockId);
     const rec = spec && typeof payload.id === "string" ? await getRecord(spec, payload.id) : null;
     if (!spec || !rec) continue;
     for (const r of matching) {
-      const m = await renderMessage(spec, rec, r, payload);
+      const m = await queueItem(r, spec, rec, payload);
       const [{ n }] = await sql()`select count(*)::int as n from notifications where rule_id = ${r.id} and created_at > now() - interval '1 hour'`;
       const over = (n as number) >= PER_HOUR;
+      const why = m.skip ?? (over ? `Больше ${PER_HOUR} сообщений за час по этому правилу - лишние пропущены (защита от спама)` : null);
       const res = await sql()`
         insert into notifications (rule_id, event_id, channel, target, subject, body, status, error)
-        values (${r.id}, ${ev.id}, ${r.channel}, ${r.target}, ${m.subject}, ${m.body}, ${over ? "skipped" : "pending"},
-          ${over ? `Больше ${PER_HOUR} сообщений за час по этому правилу - лишние пропущены (защита от спама)` : null})
+        values (${r.id}, ${ev.id}, ${m.channel}, ${m.target}, ${m.subject}, ${m.body}, ${why ? "skipped" : "pending"}, ${why})
         on conflict (rule_id, event_id) do nothing returning id`;
-      if (res.length && !over) queued++;
+      if (res.length && !why) queued++;
     }
   }
   return queued;
 }
 
-async function enqueue(r: Rule, key: string, m: { subject: string; body: string }): Promise<boolean> {
+async function enqueue(r: Rule, key: string, m: { channel: string; target: string; subject: string; body: string; skip?: string }): Promise<boolean> {
   const [{ n }] = await sql()`select count(*)::int as n from notifications where rule_id = ${r.id} and created_at > now() - interval '1 hour'`;
   const over = (n as number) >= PER_HOUR;
+  const why = m.skip ?? (over ? `Больше ${PER_HOUR} сообщений за час по этому правилу - лишние пропущены (защита от спама)` : null);
   const res = await sql()`
     insert into notifications (rule_id, key, channel, target, subject, body, status, error)
-    values (${r.id}, ${key}, ${r.channel}, ${r.target}, ${m.subject}, ${m.body}, ${over ? "skipped" : "pending"},
-      ${over ? `Больше ${PER_HOUR} сообщений за час по этому правилу - лишние пропущены (защита от спама)` : null})
+    values (${r.id}, ${key}, ${m.channel}, ${m.target}, ${m.subject}, ${m.body}, ${why ? "skipped" : "pending"}, ${why})
     on conflict (rule_id, key) where key is not null do nothing returning id`;
-  return res.length > 0 && !over;
+  return res.length > 0 && !why;
 }
 
 const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -325,7 +364,7 @@ export async function remind(now = new Date()): Promise<number> {
       const key = keyOf(rec);
       const [exists] = await sql()`select 1 from notifications where rule_id = ${r.id} and key = ${key}`;
       if (exists) continue;
-      if (await enqueue(r, key, await renderMessage(spec, rec, r, {}))) queued++;
+      if (await enqueue(r, key, await queueItem(r, spec, rec, {}))) queued++;
     }
   }
   return queued;
@@ -343,13 +382,19 @@ export async function deliver(): Promise<{ sent: number; failed: number }> {
   let failed = 0;
   for (const r of rows) {
     try {
+      if (r.channel === "action" || r.channel === "webhook") {
+        const note = await runAction(JSON.parse(r.body as string) as ActionJob);
+        await sql()`update notifications set status = 'sent', sent_at = now(), error = null, target = ${String(r.target).slice(0, 200)}, subject = ${`${r.subject}: ${note}`.slice(0, 200)} where id = ${r.id}`;
+        sent++;
+        continue;
+      }
       await send({ channel: r.channel as Channel, target: r.target as string, subject: r.subject as string, body: r.body as string });
       await sql()`update notifications set status = 'sent', sent_at = now(), error = null where id = ${r.id}`;
       sent++;
     } catch (e) {
       failed++;
-      const msg = isSendError(e) ? e.message : "Не удалось отправить";
-      if (!isSendError(e)) console.error("[notify]", e);
+      const msg = isSendError(e) || e instanceof ActionError ? (e as Error).message : "Не удалось отправить";
+      if (!isSendError(e) && !(e instanceof ActionError)) console.error("[notify]", e);
       const attempts = r.attempts as number;
       if (attempts >= MAX_ATTEMPTS) await sql()`update notifications set status = 'failed', error = ${msg} where id = ${r.id}`;
       else {

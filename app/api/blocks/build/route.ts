@@ -1,3 +1,5 @@
+import { attachmentsForAi } from "@/core/attach";
+import { decodeAttachments } from "@/core/declarative/master";
 import { getSettings } from "@/core/db/settings";
 import { currentCapabilities } from "@/core/capabilities";
 import { getBlock, listBlocks, scanManifests } from "@/core/registry";
@@ -16,8 +18,10 @@ export async function POST(req: Request) {
   const denied = await guardAdmin();
   if (denied) return denied;
   const b = await readJson(req);
-  const message = String(b.message ?? "").trim();
+  const files = decodeAttachments(b.attachments);
+  const message = String(b.message ?? "").trim() || (files.length ? "Сделай блок по вложению." : "");
   if (!message) return fail("Опишите блок словами");
+  const att = await attachmentsForAi(files);
 
   const all = await listBlocks();
   const editId = typeof b.edit_id === "string" ? b.edit_id : null;
@@ -39,7 +43,7 @@ export async function POST(req: Request) {
   const others = all.filter((x) => x.kind === "declarative" && x.id !== id && x.spec).map((x) => x.spec as BlockSpec);
   const blocks = others.map(blockInfo);
   const specs = Object.fromEntries(others.map((x) => [x.id, x]));
-  const res = await buildBlock({ message, current, installed, takenIds, takenPaths, blocks, specs, language: (await getSettings()).language ?? "ru", caps: await currentCapabilities() });
+  const res = await buildBlock({ message, current, installed, takenIds, takenPaths, blocks, specs, language: (await getSettings()).language ?? "ru", caps: await currentCapabilities(), attachments: att });
   if (!res.ok) {
     const why: Record<string, string> = {
       disabled: "ИИ не подключён. Подключите его в разделе «ИИ» - или загрузите готовый файл блока.",
@@ -49,5 +53,5 @@ export async function POST(req: Request) {
     };
     return fail(why[res.reason] ?? res.error, res.reason === "disabled" ? 409 : 502);
   }
-  return json(res);
+  return json({ ...res, ...(att.errors.length ? { say: `${att.errors.join("; ")}. ${res.say}` } : {}) });
 }

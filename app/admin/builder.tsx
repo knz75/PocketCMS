@@ -3,6 +3,7 @@ import { __ } from "@/core/i18n/admin";
 import CapabilitiesNote from "./capabilities-note";
 import { useEffect, useRef, useState } from "react";
 import type { BlockSpec } from "@/core/declarative/spec";
+import { AttachBar, useAttachments } from "@/core/ui/attach";
 
 const TYPE_RU: Record<string, string> = {
   text: "строка",
@@ -10,6 +11,7 @@ const TYPE_RU: Record<string, string> = {
   richtext: "текст с оформлением",
   number: "число",
   image: "картинка",
+  file: "файл",
   select: "выбор из списка",
   checkbox: "да / нет",
   date: "дата",
@@ -37,10 +39,14 @@ export default function BlockBuilder({ editId, editTitle, onClose, onDone }: { e
   const [busy, setBusy] = useState<"build" | "install" | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
+  const att = useAttachments();
   async function build(e?: React.FormEvent) {
     e?.preventDefault();
-    const message = text.trim();
+    const names = att.files.map((f) => "📎 " + (f.name || __("скриншот")));
+    const message = [text.trim(), ...names].filter(Boolean).join("\n");
     if (!message || busy) return;
+    const attachments = await att.payload();
+    att.clear();
     setBusy("build");
     setErr(null);
     setLog((l) => [...l, { who: "user", text: message }]);
@@ -49,7 +55,7 @@ export default function BlockBuilder({ editId, editTitle, onClose, onDone }: { e
       const res = await fetch("/api/blocks/build", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message, draft: spec, edit_id: editId ?? null }),
+        body: JSON.stringify({ message, draft: spec, edit_id: editId ?? null, attachments }),
       });
       const r = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(r.error ?? __("Ошибка {0}", { 0: res.status }));
@@ -139,13 +145,15 @@ export default function BlockBuilder({ editId, editTitle, onClose, onDone }: { e
                 value={text}
                 placeholder={spec || editId ? __("Что поменять?") : __("Какой блок нужен?")}
                 onChange={(e) => setText(e.target.value)}
+                {...att.bind}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) build(e);
                 }}
               />
               <div className="builder-send">
                 <Mic onText={(t) => setText((x) => (x ? x.trimEnd() + " " : "") + t)} disabled={!!busy} />
-                <button className="btn primary" disabled={!!busy || !text.trim()}>
+                  <AttachBar a={att} disabled={!!busy} />
+                <button className="btn primary" disabled={!!busy || (!text.trim() && !att.files.length)}>
                   {spec || editId ? __("Изменить") : __("Сделать блок")}
                 </button>
               </div>

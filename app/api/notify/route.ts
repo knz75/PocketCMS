@@ -1,6 +1,7 @@
 import { channelsInfo, findTelegramChats, removeEmail, removeTelegram, saveEmail, saveTelegram, sendTest } from "@/core/notify/channels";
 import { deleteRule, kick, listRules, recentNotifications, retryNotification, RULE_EVENTS, saveRule, setRuleEnabled } from "@/core/notify/rules";
 import { listBlocks } from "@/core/registry";
+import { RULE_ACTIONS } from "@/core/automation/actions";
 import type { BlockSpec } from "@/core/declarative/spec";
 import { fail, guardAdmin, json, readJson } from "../_lib";
 import { serverAdminLang } from "@/core/i18n/server";
@@ -17,9 +18,9 @@ export async function GET() {
     .filter((b) => b.kind === "declarative" && b.spec)
     .map((b) => {
       const s = b.spec as BlockSpec;
-      return { id: b.id, title: b.title, active: b.status === "active", form: !!s.form, statuses: s.statuses ?? [], fields: s.fields.map((f) => ({ key: f.key, label: f.label, type: f.type })) };
+      return { id: b.id, title: b.title, active: b.status === "active", form: !!s.form, statuses: s.statuses ?? [], fields: s.fields.map((f) => ({ key: f.key, label: f.label, type: f.type, ...(f.options ? { options: f.options } : {}) })) };
     });
-  return json({ channels: await channelsInfo(), rules: await listRules(), blocks, events: RULE_EVENTS, log: await recentNotifications() });
+  return json({ channels: await channelsInfo(), rules: await listRules(), blocks, events: RULE_EVENTS, actions: RULE_ACTIONS, log: await recentNotifications() });
 }
 
 export async function POST(req: Request) {

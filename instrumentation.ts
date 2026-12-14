@@ -19,6 +19,13 @@ export async function register() {
   await (await import("./core/media")).syncUploadsToDb().catch((e) => console.error("[media]", e));
   // Уведомления: повторы после сбоев идут и без запросов к сайту.
   (await import("./core/notify/rules")).startNotifyTimer();
+  // Входящая почта: проверка раз в 2 минуты.
+  (await import("./core/automation")).startSourcesTimer();
+  // Файлы, загруженные в форму сайта, но не отправленные (брошенная заявка), - удаляются через сутки.
+  const { cleanupOrphans } = await import("./core/files");
+  const clean = () => cleanupOrphans().catch((e) => console.error("[files]", e));
+  void clean();
+  (setInterval(clean, 6 * 3600_000) as { unref?: () => void }).unref?.();
   // Автокопия данных раз в сутки (data/backups, хранятся последние 7).
   (await import("./core/backup")).startBackupTimer();
 }

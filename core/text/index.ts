@@ -18,4 +18,4 @@ export function slugify(s: string): string {
 }
 
 /** Первые адреса сайта, которые заняты системой. */
-export const RESERVED_PATHS = new Set(["admin", "api", "install", "login", "logout", "media", "_next", "catalog", "pay", "favicon.ico", "robots.txt", "sitemap.xml"]);
+export const RESERVED_PATHS = new Set(["admin", "api", "install", "login", "logout", "media", "files", "_next", "catalog", "pay", "favicon.ico", "robots.txt", "sitemap.xml"]);

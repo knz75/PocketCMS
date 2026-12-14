@@ -3,6 +3,8 @@ import { __ } from "@/core/i18n/admin";
 import { useEffect, useRef, useState } from "react";
 import type { FieldError, FormWindowProps, ListWindowProps, MasterWindowProps } from "../registry/types";
 import ImageField from "../ui/image-field";
+import FileField from "../ui/file-field";
+import { AttachBar, useAttachments } from "../ui/attach";
 import PayBox from "../payments/pay-box";
 import { statusColor, type BlockSpec, type SpecField } from "./spec";
 
@@ -127,20 +129,25 @@ interface ImportPlan {
 }
 
 /** Таблица: скачать записи для Excel или загрузить их из таблицы (сначала проверка, потом добавление). */
+const norm = (x: string) => x.trim().toLowerCase();
+
 function TablePanel({ blockId, spec, onImported }: { blockId: string; spec: BlockSpec; onImported: () => void }) {
   const [file, setFile] = useState<{ name: string; b64: string } | null>(null);
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [skip, setSkip] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const send = async (f: { b64: string }, commit: boolean, skipDup: boolean) => {
+  // Сопоставление колонок, которое сделал ИИ, - тем же отправляется и добавление.
+  const [mapping, setMapping] = useState<(string | null)[] | null>(null);
+  const [aiMapped, setAiMapped] = useState(false);
+  const send = async (f: { b64: string; name: string }, commit: boolean, skipDup: boolean, map = mapping) => {
     setBusy(true);
     setMsg(null);
     try {
       const res = await fetch(`/api/records/${blockId}/csv`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ file: f.b64, commit, skip_duplicates: skipDup }),
+        body: JSON.stringify({ file: f.b64, name: f.name, commit, skip_duplicates: skipDup, ...(map ? { mapping: map } : {}) }),
       });
       const r = await res.json().catch(() => ({ error: __("Ошибка {0}", { 0: res.status }) }));
       if (!r.ok) {
@@ -151,7 +158,11 @@ function TablePanel({ blockId, spec, onImported }: { blockId: string; spec: Bloc
         setFile(null);
         setMsg({ ok: true, text: __("Добавлено записей: {0}", { 0: r.added }) });
         onImported();
-      } else setPlan(r.plan);
+      } else {
+        setPlan(r.plan);
+        if (r.mapping) setMapping(r.mapping);
+        if (r.ai_mapped) setAiMapped(true);
+      }
     } finally {
       setBusy(false);
     }
@@ -162,11 +173,13 @@ function TablePanel({ blockId, spec, onImported }: { blockId: string; spec: Bloc
     rd.onload = () => {
       const b64 = String(rd.result).split(",")[1] ?? "";
       setFile({ name: f.name, b64 });
-      void send({ b64 }, false, skip);
+      setMapping(null);
+      setAiMapped(false);
+      void send({ b64, name: f.name }, false, skip, null);
     };
     rd.readAsDataURL(f);
   };
-  const cols = spec.fields.filter((f) => f.type !== "image").map((f) => f.label);
+  const cols = spec.fields.filter((f) => f.type !== "image" && f.type !== "file").map((f) => f.label);
   return (
     <div className="table-panel">
       <div className="row-inline" style={{ gap: 8, flexWrap: "wrap" }}>
@@ -175,12 +188,12 @@ function TablePanel({ blockId, spec, onImported }: { blockId: string; spec: Bloc
         </a>
         <label className="btn sm">
           {__("Загрузить из таблицы…")}
-          <input type="file" accept=".csv,.txt,text/csv" hidden onChange={(e) => pick(e.target.files?.[0])} />
+          <input type="file" accept=".csv,.txt,.xlsx,text/csv" hidden onChange={(e) => pick(e.target.files?.[0])} />
         </label>
       </div>
       <small className="muted">
-        {__("Файл CSV (в Excel: «Сохранить как» → «CSV UTF-8»). Первая строка - названия колонок:")}{" "}{cols.join(", ")}
-        {spec.statuses ? __(", Статус") : ""}{__(". Лишние колонки пропускаются.")}
+        {__("Excel (.xlsx) или CSV. Первая строка - названия колонок:")}{" "}{cols.join(", ")}
+        {spec.statuses ? __(", Статус") : ""}{__(". Названы иначе - колонки сопоставит ИИ.")}
       </small>
       {msg && <div className={msg.ok ? "ok" : "err"}>{msg.text}</div>}
       {plan && file && (
@@ -191,10 +204,11 @@ function TablePanel({ blockId, spec, onImported }: { blockId: string; spec: Bloc
             {plan.duplicates ? __(", уже есть {0}", { 0: plan.duplicates }) : ""}
           </div>
           <div className="muted small">
-            {__("Колонки:")}{" "}
+            {aiMapped ? __("Колонки (сопоставил ИИ):") : __("Колонки:")}{" "}
             {plan.columns.map((c, i) => (
               <span key={i} className={c.field || c.label ? "" : "skip"}>
                 {c.header}
+                {c.label && aiMapped && norm(c.label) !== norm(c.header) ? ` → ${c.label}` : ""}
                 {c.field || c.label ? "" : __(" (пропущена)")}
                 {i < plan.columns.length - 1 ? ", " : ""}
               </span>
@@ -408,6 +422,13 @@ function Field({ f, value, error, options, onChange }: { f: SpecField; value: Va
         {error && <em className="err-text">{error}</em>}
       </div>
     );
+  if (f.type === "file")
+    return (
+      <div className={error ? "has-err" : ""}>
+        <FileField label={label} value={(value as string) ?? null} onChange={onChange} hint={f.hint} />
+        {error && <em className="err-text">{error}</em>}
+      </div>
+    );
   if (f.type === "checkbox")
     return (
       <label className="check">
@@ -473,6 +494,7 @@ export function DeclMaster({ blockId, itemId, sessionKey, appliedVersion, onDraf
   const [busy, setBusy] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const url = `/api/blocks/${blockId}/master`;
+  const att = useAttachments();
 
   function show(r: Reply) {
     setMsgs((m) => [...m, { who: "master", text: r.say, tag: r.fallback ? __("ручной режим") : r.step === "redirect" ? __("вне блока") : undefined }]);
@@ -510,12 +532,15 @@ export function DeclMaster({ blockId, itemId, sessionKey, appliedVersion, onDraf
   async function send(e: React.FormEvent) {
     e.preventDefault();
     const message = text.trim();
-    if (!message || busy) return;
+    if ((!message && !att.files.length) || busy) return;
+    const names = att.files.map((f) => "📎 " + (f.name || __("скриншот")));
     setText("");
-    setMsgs((m) => [...m, { who: "user", text: message }]);
+    setMsgs((m) => [...m, { who: "user", text: [message, ...names].filter(Boolean).join("\n") }]);
     setBusy(true);
     try {
-      const r = await call<{ session_id: string; reply: Reply }>(url, { session_id: sessionId, message });
+      const attachments = await att.payload();
+      att.clear();
+      const r = await call<{ session_id: string; reply: Reply }>(url, { session_id: sessionId, message, attachments });
       setSessionId(r.session_id);
       show(r.reply);
     } catch (err) {
@@ -545,15 +570,19 @@ export function DeclMaster({ blockId, itemId, sessionKey, appliedVersion, onDraf
         <textarea
           value={text}
           rows={3}
-          placeholder={__("Текст, ссылка или что поменять")}
+          placeholder={__("Текст, ссылка, файл или скриншот (Ctrl+V)")}
           onChange={(e) => setText(e.target.value)}
+          {...att.bind}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) send(e);
           }}
         />
-        <button className="btn primary" disabled={busy || !text.trim()}>
-          {__("Отправить")}
-        </button>
+        <div className="chat-actions">
+          <AttachBar a={att} disabled={busy} />
+          <button className="btn primary" disabled={busy || (!text.trim() && !att.files.length)}>
+            {__("Отправить")}
+          </button>
+        </div>
       </form>
     </div>
   );

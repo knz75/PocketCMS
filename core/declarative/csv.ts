@@ -17,7 +17,7 @@ function safeCell(s: string): string {
   return /[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
-const columns = (s: BlockSpec) => s.fields.filter((f) => f.type !== "image");
+const columns = (s: BlockSpec) => s.fields.filter((f) => f.type !== "image" && f.type !== "file");
 
 function cellOut(f: SpecField, v: unknown, refs: Record<string, { title: string }>): string {
   if (v === null || v === undefined || v === "") return f.type === "checkbox" ? "нет" : "";
@@ -121,33 +121,42 @@ export interface ImportPlan {
   total: number;
 }
 
-/** Разобрать таблицу и проверить каждую строку. commit - сохранить годные. */
-export async function importCsv(
-  spec: BlockSpec,
-  text: string,
-  opts: { commit?: boolean; skipDuplicates?: boolean } = {}
-): Promise<{ ok: true; plan: ImportPlan; added: number } | { ok: false; error: string }> {
-  const table = parseCsv(text);
+export type ImportResult = { ok: true; plan: ImportPlan; added: number } | { ok: false; error: string; code?: "no_title" };
+export interface ImportOpts {
+  commit?: boolean;
+  skipDuplicates?: boolean;
+  /** Колонка (по номеру) -> ключ поля, "_status" или null. Нет - по совпадению названий. */
+  mapping?: (string | null)[];
+}
+
+/** Разобрать CSV и проверить каждую строку. commit - сохранить годные. */
+export async function importCsv(spec: BlockSpec, text: string, opts: ImportOpts = {}): Promise<ImportResult> {
+  return importTable(spec, parseCsv(text), opts);
+}
+
+/** Таблица (из CSV или Excel) -> проверка строк; commit - сохранить годные. */
+export async function importTable(spec: BlockSpec, table: string[][], opts: ImportOpts = {}): Promise<ImportResult> {
   if (table.length < 2) return { ok: false, error: "В таблице нет строк с данными (первая строка - названия колонок)" };
   if (table.length - 1 > MAX_ROWS) return { ok: false, error: `Не больше ${MAX_ROWS} строк за раз` };
   const header = table[0];
   const byName = new Map<string, SpecField>();
   for (const f of spec.fields) {
-    if (f.type === "image") continue;
+    if (f.type === "image" || f.type === "file") continue;
     byName.set(norm(f.label), f);
     byName.set(norm(f.key), f);
   }
-  const statusIdx = spec.statuses ? header.findIndex((h) => norm(h) === norm(STATUS_COL)) : -1;
+  const map = opts.mapping;
+  const statusIdx = !spec.statuses ? -1 : map ? map.indexOf("_status") : header.findIndex((h) => norm(h) === norm(STATUS_COL));
   const used = new Set<string>();
   const columns = header.map((h, i) => {
-    const f = byName.get(norm(h));
+    const f = map ? [...byName.values()].find((x) => x.key === map[i]) : byName.get(norm(h));
     if (!f || used.has(f.key) || i === statusIdx) return { header: h, field: null, label: i === statusIdx ? STATUS_COL : null };
     used.add(f.key);
     return { header: h, field: f.key, label: f.label };
   });
   if (!used.has(spec.title_field)) {
     const t = spec.fields.find((f) => f.key === spec.title_field)!;
-    return { ok: false, error: `Нет колонки «${t.label}» - без неё записи не создать. Названия колонок должны совпадать с полями блока.` };
+    return { ok: false, code: "no_title", error: `Нет колонки «${t.label}» - без неё записи не создать. Названия колонок должны совпадать с полями блока.` };
   }
 
   // Связи: название записи -> id.
@@ -195,7 +204,7 @@ export async function importCsv(
     }
     // Те же проверки, что при сохранении из админки.
     for (const f of spec.fields) {
-      if (f.type === "image" || f.type === "ref") continue;
+      if (f.type === "image" || f.type === "file" || f.type === "ref") continue;
       const v = data[f.key];
       if (f.required && (v === undefined || v === "")) {
         errors.push(`${f.label}: пусто`);

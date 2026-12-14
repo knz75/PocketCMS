@@ -1,3 +1,5 @@
+import { attachmentsForAi } from "@/core/attach";
+import { decodeAttachments } from "@/core/declarative/master";
 import { designSystem, type Plan } from "@/core/declarative/designer";
 import { currentCapabilities } from "@/core/capabilities";
 import { getSettings } from "@/core/db/settings";
@@ -25,8 +27,9 @@ export async function POST(req: Request) {
   if (!messages.length || messages[messages.length - 1].role !== "user") return fail("Расскажите, как вы работаете");
   const current = b.current && typeof b.current === "object" && Array.isArray((b.current as Plan).blocks) ? (b.current as Plan) : null;
   const ctx = await designContext();
-  const res = await designSystem({ messages, current, ctx, language: (await getSettings()).language ?? "ru", caps: await currentCapabilities() });
+  const att = await attachmentsForAi(decodeAttachments(b.attachments));
+  const res = await designSystem({ messages, current, ctx, language: (await getSettings()).language ?? "ru", caps: await currentCapabilities(), attachments: att });
   if (!res.ok) return fail(WHY[res.reason] ?? res.error, res.reason === "disabled" ? 409 : 502);
   // Названия установленных блоков - чтобы план показывал «связан с «Клиенты»», а не с id.
-  return json({ ...res, installed: ctx.installed.map((b) => ({ id: b.id, title: b.title })) });
+  return json({ ...res, ...(att.errors.length ? { attach_errors: att.errors } : {}), installed: ctx.installed.map((b) => ({ id: b.id, title: b.title })) });
 }

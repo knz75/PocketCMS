@@ -8,14 +8,14 @@ import type { FieldError, Manifest } from "../registry/types";
 
 export const SPEC_FORMAT = 1;
 
-export type FieldType = "text" | "textarea" | "richtext" | "number" | "image" | "select" | "checkbox" | "date" | "url" | "email" | "phone" | "ref";
-export const FIELD_TYPES: FieldType[] = ["text", "textarea", "richtext", "number", "image", "select", "checkbox", "date", "url", "email", "phone", "ref"];
+export type FieldType = "text" | "textarea" | "richtext" | "number" | "image" | "file" | "select" | "checkbox" | "date" | "url" | "email" | "phone" | "ref";
+export const FIELD_TYPES: FieldType[] = ["text", "textarea", "richtext", "number", "image", "file", "select", "checkbox", "date", "url", "email", "phone", "ref"];
 
 export type StatusColor = "gray" | "blue" | "yellow" | "green" | "red" | "purple";
 export const STATUS_COLORS: StatusColor[] = ["gray", "blue", "yellow", "green", "red", "purple"];
 
-/** Типы полей, которые посетитель может заполнить в форме на сайте (без картинок и связей). */
-export const FORM_TYPES: FieldType[] = ["text", "textarea", "number", "select", "checkbox", "date", "email", "phone", "url"];
+/** Типы полей, которые посетитель может заполнить в форме на сайте (без картинок и связей; файл - да: резюме, запрос с PDF). */
+export const FORM_TYPES: FieldType[] = ["text", "textarea", "number", "select", "checkbox", "date", "email", "phone", "url", "file"];
 
 /** Форма на сайте: посетитель создаёт запись (заявку, отзыв, запись на приём). */
 export interface SpecForm {
@@ -290,7 +290,7 @@ export function checkSpec(raw: unknown, ctx: SpecContext = {}): SpecCheck {
     for (const k of fk) {
       const f = field(k);
       if (!f) errors.push({ field: "form", message: `В форме несуществующее поле «${k}»` });
-      else if (!FORM_TYPES.includes(f.type)) errors.push({ field: "form", message: `Поле «${f.label}» (${f.type}) посетитель заполнить не может - в форме бывают только текст, число, выбор, галочка, дата, e-mail, телефон, ссылка` });
+      else if (!FORM_TYPES.includes(f.type)) errors.push({ field: "form", message: `Поле «${f.label}» (${f.type}) посетитель заполнить не может - в форме бывают только текст, число, выбор, галочка, дата, e-mail, телефон, ссылка, файл` });
     }
     for (const f of s.fields) if (f.required && !fk.includes(f.key)) errors.push({ field: "form", message: `Обязательное поле «${f.label}» должно быть в форме - иначе заявку не сохранить` });
     const fp = s.form.path;

@@ -46,7 +46,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     const payments = on.some((b) => b.id === "payments");
     groups.push({
       title: __("Работа"),
-      items: [{ href: "/admin/notify", title: __("Уведомления"), key: "notify" }, ...(payments ? [{ href: "/admin/payments", title: __("Оплата"), key: "payments" }] : [])],
+      items: [{ href: "/admin/notify", title: __("Правила"), key: "notify" }, { href: "/admin/sources", title: __("Подключения"), key: "sources" }, ...(payments ? [{ href: "/admin/payments", title: __("Оплата"), key: "payments" }] : [])],
     });
     groups.push({
       title: __("Настройки"),

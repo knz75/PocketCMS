@@ -3,6 +3,7 @@ import { formatDate, formatNumber, formatWithUnit } from "@/core/site/money";
 import "server-only";
 import { getBlock } from "../registry";
 import { mediaUrls } from "../media";
+import { fileInfos, humanSize } from "../files";
 import { RichText } from "../ui/rich-text";
 import { computeTotals, getRecord, listRecords, resolveRefs, type RecordData, type RefInfo } from "./records";
 import PublicForm from "./public-form";
@@ -43,6 +44,13 @@ function Value({ f, v, img, refs, full, L }: { f: SpecField; v: RecordData[strin
       return <a href={`tel:${String(v).replace(/[^\d+]/g, "")}`}>{String(v)}</a>;
     case "image":
       return img[String(v)] ? <img src={img[String(v)]} alt="" loading="lazy" /> : null;
+    case "file":
+      // В карте img для файлов лежит «имя · размер» (id файлов и картинок не пересекаются).
+      return img[String(v)] ? (
+        <a className="site-file-link" href={`/files/${String(v)}`} download>
+          📎 {img[String(v)]}
+        </a>
+      ) : null;
     case "richtext":
       return full ? <RichText text={String(v)} /> : <>{short(String(v))}</>;
     case "textarea":
@@ -58,6 +66,13 @@ const short = (t: string) => {
 };
 
 const imageIds = (s: BlockSpec, rows: RecordData[]) => rows.flatMap((d) => s.fields.filter((f) => f.type === "image").map((f) => d[f.key] as string | null));
+const fileIds = (s: BlockSpec, rows: RecordData[]) => rows.flatMap((d) => s.fields.filter((f) => f.type === "file").map((f) => d[f.key] as string | null));
+
+/** Картинки (id -> адрес) и файлы (id -> «имя · размер») одной картой. */
+async function mediaMap(s: BlockSpec, rows: RecordData[]): Promise<Record<string, string>> {
+  const files = await fileInfos(fileIds(s, rows));
+  return { ...(await mediaUrls(imageIds(s, rows))), ...Object.fromEntries(Object.values(files).map((f) => [f.id, `${f.name} · ${humanSize(f.size)}`])) };
+}
 
 export async function DeclList({ blockId }: { blockId: string }) {
   const s = await spec(blockId);
@@ -83,7 +98,7 @@ export async function DeclCards({ blockId, limit = 200, empty = true, title }: {
   const L = await siteLang();
   if (!s) return null;
   const rows = await listRecords(s, { publishedOnly: true, limit });
-  const img = await mediaUrls(imageIds(s, rows.map((r) => r.data)));
+  const img = await mediaMap(s, rows.map((r) => r.data));
   const refs = await resolveRefs(s, rows.map((r) => r.data));
   const href = (slug: string) => (s.site?.detail ? `/${s.site.path}/${slug}` : undefined);
   const cardFields = (s.site?.card ?? []).map((k) => s.fields.find((f) => f.key === k)!).filter((f) => f && f.public !== false);
@@ -135,7 +150,7 @@ export async function DeclItem({ blockId, id }: { blockId: string; id: string })
   if (!s?.site) return null;
   const r = await getRecord(s, id);
   if (!r || r.status !== "published") return null;
-  const img = await mediaUrls(imageIds(s, [r.data]));
+  const img = await mediaMap(s, [r.data]);
   const refs = await resolveRefs(s, [r.data]);
   const totals = (await computeTotals(s, r.id)).filter((t) => t.public && t.value !== null);
   const main = s.image_field ? img[String(r.data[s.image_field])] : null;

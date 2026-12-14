@@ -390,6 +390,10 @@ a.site-card:hover .site-card-img { transform: scale(1.03); }
 .site-form { max-width: 620px; margin: 0; padding: clamp(22px, 3vw, 36px); background: var(--s-card); border-radius: var(--radius); display: flex; flex-direction: column; gap: 16px; }
 .site-form h2 { font-size: calc(26px * var(--h-scale)); margin: 0; }
 .site-field { display: flex; flex-direction: column; gap: 6px; }
+.site-file { display: flex; flex-direction: column; gap: 4px; }
+.site-field .site-file input { padding: 10px; background: var(--s-bg); }
+.site-file-link { display: inline-flex; gap: 6px; align-items: center; color: var(--s-link); text-decoration: none; font-weight: 500; overflow-wrap: anywhere; }
+.site-file-link:hover { text-decoration: underline; }
 .site-field span { font-size: 14px; color: var(--s-muted); font-weight: 500; }
 .site-field input, .site-field textarea, .site-field select { font: inherit; padding: 13px 15px; border: 1px solid var(--s-line); border-radius: min(var(--radius), 12px);
   background: var(--s-bg); color: var(--s-text); outline: none; transition: border-color .15s, box-shadow .15s; }

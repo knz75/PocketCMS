@@ -30,6 +30,28 @@ export default function PublicForm({
   const [payUrl, setPayUrl] = useState<string | null>(null);
   const [shownAt, setShownAt] = useState(0);
   useEffect(() => setShownAt(Date.now()), []);
+  // Файл уходит на сервер сразу при выборе; в заявку попадает его id.
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [uploading, setUploading] = useState<string | null>(null);
+  async function attach(key: string, file: File) {
+    setUploading(key);
+    setErrors((e) => ({ ...e, [key]: "" }));
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`/api/forms/${blockId}/files`, { method: "POST", body: fd });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(r.error ?? t.form_failed);
+      setV((c) => ({ ...c, [key]: r.id }));
+      setNames((n) => ({ ...n, [key]: r.name }));
+    } catch (e) {
+      setV((c) => ({ ...c, [key]: "" }));
+      setNames((n) => ({ ...n, [key]: "" }));
+      setErrors((x) => ({ ...x, [key]: (e as Error).message }));
+    } finally {
+      setUploading(null);
+    }
+  }
 
   async function send(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -87,7 +109,14 @@ export default function PublicForm({
           );
         const str = typeof val === "string" ? val : "";
         let input: React.ReactNode;
-        if (f.type === "textarea") input = <textarea rows={4} value={str} onChange={(e) => set(e.target.value)} />;
+        if (f.type === "file")
+          input = (
+            <span className="site-file">
+              <input type="file" disabled={uploading === f.key} onChange={(e) => e.target.files?.[0] && attach(f.key, e.target.files[0])} />
+              {names[f.key] && <small>📎 {names[f.key]}</small>}
+            </span>
+          );
+        else if (f.type === "textarea") input = <textarea rows={4} value={str} onChange={(e) => set(e.target.value)} />;
         else if (f.type === "select")
           input = (
             <select value={str} onChange={(e) => set(e.target.value)}>
@@ -125,7 +154,7 @@ export default function PublicForm({
         </label>
       )}
       {errors._ && <p className="site-form-err">{errors._}</p>}
-      <button className="site-btn" disabled={state === "busy"}>
+      <button className="site-btn" disabled={state === "busy" || !!uploading}>
         {state === "busy" ? t.form_sending : form.button || t.form_send}
       </button>
     </form>

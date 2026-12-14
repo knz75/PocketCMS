@@ -267,3 +267,10 @@
 .online-steps p { margin: 6px 0; }
 .deploy-more { margin-top: 24px; border-top: 1px solid var(--line, #e5e5e5); padding-top: 12px; }
 .deploy-more > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+
+/* Поле «файл» */
+.file-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px dashed var(--line, #ddd); border-radius: 8px; }
+.file-link { overflow-wrap: anywhere; font-weight: 500; }
+.check-list { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.check-list .check { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.check-list input[type="checkbox"], .rule-form .check input[type="checkbox"] { width: auto; margin: 0; }

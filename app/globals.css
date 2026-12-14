@@ -366,3 +366,11 @@ table.users input[type=text] { width: 160px; }
 .restore-link { margin: 0 0 14px; }
 .linkish { background: none; border: 0; padding: 0; color: var(--accent, #2563eb); text-decoration: underline; cursor: pointer; font: inherit; }
 .restore-box .row-inline { flex-wrap: wrap; }
+
+/* Вложения в чатах с ИИ */
+.chat-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.attach-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.attach-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 6px 8px; }
+.attach-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 180px; padding: 3px 4px 3px 9px; border-radius: 999px; background: var(--line, #eee); font-size: 12.5px; }
+.attach-chip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.attach-chip button { border: 0; background: none; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; color: var(--muted); }

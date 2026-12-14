@@ -72,6 +72,7 @@ function cleanValue(f: SpecField, raw: unknown, M: CheckMsgs = RU_MSGS): [string
   }
   const s = String(raw).trim();
   if (f.type === "image") return UUID.test(s) ? [s.toLowerCase(), null] : [null, "Неверная картинка"];
+  if (f.type === "file") return UUID.test(s) ? [s.toLowerCase(), null] : [null, "Неверный файл"];
   if (f.type === "ref") return UUID.test(s) ? [s.toLowerCase(), null] : [null, "Выберите запись из списка"];
   const max = f.max ?? LIMIT[f.type] ?? 200;
   if (s.length > max) return [null, n(M.long, max)];
@@ -102,6 +103,14 @@ async function checkImages(spec: BlockSpec, data: RecordData): Promise<FieldErro
   if (!ids.length) return [];
   const found = new Set((await sql()`select id::text from media where id = any(${ids.map((x) => x[1])}::uuid[])`).map((r) => r.id as string));
   return ids.filter(([, id]) => !found.has(id)).map(([key]) => ({ field: key, message: "Картинка не найдена - загрузите заново" }));
+}
+
+/** Файлы должны быть загружены. */
+async function checkFiles(spec: BlockSpec, data: RecordData): Promise<FieldError[]> {
+  const ids = spec.fields.filter((f) => f.type === "file" && data[f.key]).map((f) => [f.key, String(data[f.key])] as const);
+  if (!ids.length) return [];
+  const found = new Set((await sql()`select id::text from files where id = any(${ids.map((x) => x[1])}::uuid[])`).map((r) => r.id as string));
+  return ids.filter(([, id]) => !found.has(id)).map(([key]) => ({ field: key, message: "Файл не найден - загрузите заново" }));
 }
 
 /** Поля-связи должны указывать на существующие записи своего блока. */
@@ -157,7 +166,7 @@ async function freeSlug(spec: BlockSpec, base: string, exceptId: string | null):
 export async function saveRecord(
   spec: BlockSpec,
   body: { id?: unknown; data?: unknown; status?: unknown; sort?: unknown; stage?: unknown },
-  opts: { quiet?: boolean } = {}
+  opts: { quiet?: boolean; /** Добавить в события: откуда запись (source: mail) или что её изменило (by_rule) */ extra?: Record<string, unknown> } = {}
 ): Promise<{ ok: true; id: string; event: { type: string; payload: Record<string, unknown> } } | { ok: false; errors: FieldError[] }> {
   const id = typeof body.id === "string" && body.id ? body.id : null;
   const cur = id ? await getRecord(spec, id) : null;
@@ -165,7 +174,7 @@ export async function saveRecord(
   const { data, errors } = cleanData(spec, body.data);
   const st = pickStage(spec, body.stage, cur?.stage ?? null);
   if (st.error) errors.push({ field: "_stage", message: st.error });
-  if (!errors.length) errors.push(...(await checkImages(spec, data)), ...(await checkRefs(spec, data)));
+  if (!errors.length) errors.push(...(await checkImages(spec, data)), ...(await checkFiles(spec, data)), ...(await checkRefs(spec, data)));
   if (errors.length) return { ok: false, errors };
   const stage = st.stage;
 
@@ -184,11 +193,24 @@ export async function saveRecord(
     const [r] = await sql()`insert into block_records (block_id, data, slug, status, stage, sort) values (${spec.id}, ${json}, ${slug}, ${status}, ${stage}, ${sort}) returning id`;
     rid = r.id as string;
   }
-  const event = { type: `${spec.id}.${cur ? "updated" : "created"}`, payload: { id: rid, ...(stage ? { stage } : {}) } };
+  const event = { type: `${spec.id}.${cur ? "updated" : "created"}`, payload: { id: rid, ...(stage ? { stage } : {}), ...(opts.extra ?? {}) } };
   if (opts.quiet) return { ok: true, id: rid, event }; // импорт таблицы: одно общее событие вместо сотен
   await publish(event.type, event.payload);
-  if (cur && cur.stage !== stage) await publish(`${spec.id}.status_changed`, { id: rid, from: cur.stage, to: stage });
+  if (cur && cur.stage !== stage) await publish(`${spec.id}.status_changed`, { id: rid, from: cur.stage, to: stage, ...(opts.extra ?? {}) });
   return { ok: true, id: rid, event };
+}
+
+/** Изменить часть полей (и/или статус) записи, не трогая остальное: публикация, порядок, статус. Для правил и источников. */
+export async function patchRecord(
+  spec: BlockSpec,
+  id: string,
+  patch: { data?: Record<string, unknown>; stage?: string },
+  extra: Record<string, unknown> = {}
+): Promise<{ ok: true } | { ok: false; errors: FieldError[] }> {
+  const cur = await getRecord(spec, id);
+  if (!cur) return { ok: false, errors: [{ field: "_", message: "Запись не найдена - возможно, её удалили" }] };
+  const r = await saveRecord(spec, { id, data: { ...cur.data, ...(patch.data ?? {}) }, status: cur.status, sort: cur.sort, stage: patch.stage ?? cur.stage }, { extra });
+  return r.ok ? { ok: true } : r;
 }
 
 /**
@@ -329,6 +351,7 @@ export async function submitForm(
   const { data, errors } = cleanData(spec, only, M);
   const visible = errors.filter((e) => spec.form!.fields.includes(e.field));
   if (spec.form.consent && src._consent !== true) visible.push({ field: "_consent", message: M.consent });
+  if (!visible.length) visible.push(...(await checkFiles(spec, data)).filter((e) => spec.form!.fields.includes(e.field)));
   if (visible.length) return { ok: false, errors: visible };
   const stage = spec.statuses?.[0]?.key ?? null;
   const slug = await freeSlug(spec, slugify(String(data[spec.title_field] ?? "")) || "zayavka", null);

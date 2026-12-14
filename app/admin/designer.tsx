@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { BlockSpec } from "@/core/declarative/spec";
 import type { Section } from "@/core/sections";
 import { Mic, Preview } from "./builder";
+import { AttachBar, useAttachments } from "@/core/ui/attach";
 
 interface Plan {
   blocks: BlockSpec[];
@@ -38,10 +39,14 @@ export default function SystemDesigner({ onClose, onDone }: { onClose: () => voi
   const [done, setDone] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
+  const att = useAttachments();
   async function send(e?: React.FormEvent) {
     e?.preventDefault();
-    const message = text.trim();
+    const names = att.files.map((f) => "📎 " + (f.name || __("скриншот")));
+    const message = [text.trim(), ...names].filter(Boolean).join("\n");
     if (!message || busy) return;
+    const attachments = await att.payload();
+    att.clear();
     const next: Msg[] = [...msgs, { role: "user", content: message }];
     setMsgs(next);
     setText("");
@@ -51,12 +56,12 @@ export default function SystemDesigner({ onClose, onDone }: { onClose: () => voi
       const res = await fetch("/api/system/design", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: next, current: plan }),
+        body: JSON.stringify({ messages: next, current: plan, attachments }),
       });
       const r = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(r.error ?? __("Ошибка {0}", { 0: res.status }));
       const say = r.step === "ask" ? [r.say, ...(r.questions ?? []).map((q: string) => `• ${q}`)].filter(Boolean).join("\n") : r.say;
-      setMsgs((m) => [...m, { role: "assistant", content: say }]);
+      setMsgs((m) => [...m, { role: "assistant", content: [...(r.attach_errors ?? []), say].join("\n") }]);
       if (r.step === "plan") {
         setPlan(r.plan);
         setErrors(r.errors ?? []);
@@ -138,13 +143,15 @@ export default function SystemDesigner({ onClose, onDone }: { onClose: () => voi
                   value={text}
                   placeholder={plan ? __("Что поменять в плане?") : msgs.length ? __("Ваш ответ") : __("Как вы работаете?")}
                   onChange={(e) => setText(e.target.value)}
+                  {...att.bind}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) send(e);
                   }}
                 />
                 <div className="builder-send">
                   <Mic onText={(t) => setText((x) => (x ? x.trimEnd() + " " : "") + t)} disabled={!!busy} />
-                  <button className="btn primary" disabled={!!busy || !text.trim()}>
+                  <AttachBar a={att} disabled={!!busy} />
+                  <button className="btn primary" disabled={!!busy || (!text.trim() && !att.files.length)}>
                     {plan ? __("Изменить план") : __("Отправить")}
                   </button>
                 </div>

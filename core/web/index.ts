@@ -327,3 +327,33 @@ export async function linksForAi(text: string): Promise<{ context: string; image
   }
   return { context, image_id, note: notes.join(" ") };
 }
+
+/**
+ * POST JSON на внешний адрес (исходящий вебхук правил). Те же защиты, что при чтении страниц:
+ * без локальной сети и самого сервера, без переадресаций, ограничение времени. Ответ не читается дальше 64 КБ.
+ */
+export function postJson(raw: string, body: unknown): Promise<number> {
+  const u = checkUrl(raw);
+  const host = u.hostname.replace(/^\[|\]$/g, "");
+  if (net.isIP(host) && !allowPrivate() && privateIp(host)) return Promise.reject(new WebError("Адреса локальной сети и самого сервера запрещены"));
+  const data = Buffer.from(JSON.stringify(body));
+  const mod = u.protocol === "https:" ? https : http;
+  return new Promise((resolve, reject) => {
+    const req = mod.request(
+      u,
+      { method: "POST", lookup: safeLookup, timeout: TIMEOUT, headers: { "user-agent": UA, "content-type": "application/json", "content-length": data.length } },
+      (res) => {
+        let size = 0;
+        res.on("data", (c: Buffer) => {
+          size += c.length;
+          if (size > 64 * 1024) res.destroy();
+        });
+        res.on("end", () => resolve(res.statusCode ?? 0));
+        res.on("close", () => resolve(res.statusCode ?? 0));
+      }
+    );
+    req.on("timeout", () => req.destroy(new WebError("Сервис не ответил вовремя")));
+    req.on("error", (e) => reject(e instanceof WebError ? e : new WebError("Не удалось соединиться с сервисом")));
+    req.end(data);
+  });
+}
