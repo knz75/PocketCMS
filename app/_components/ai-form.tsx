@@ -199,7 +199,7 @@ export default function AiForm({
     <div className="ai-form">
       {current &&
         (keyLost ? (
-          <div className="ai-test fail">{__("Выбран {0}, но ключа нет - он не переносится в копии без пароля. Вставьте ключ снова.", { 0: current })}</div>
+          <div className="ai-test fail">{__("Введите ключ")}</div>
         ) : (
           <div className="ai-test ok">{__("Сейчас подключено:")}{" "}{current}</div>
         ))}
