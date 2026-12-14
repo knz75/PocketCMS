@@ -187,6 +187,8 @@ export default function AiForm({
 
   const canSave = preset === "none" || test?.status === "ok" || test?.status === "weak";
   const current = initial.driver === "none" ? null : `${presetById(initial.preset)?.title ?? initial.driver}${initial.model ? " · " + initial.model : ""}`;
+  // Облачному ИИ нужен ключ. Без него (копия перенесена без пароля) - честно сказать, а не «подключено».
+  const keyLost = !!current && presetById(initial.preset)?.kind === "cloud" && !initial.has_key && !initial.from_env;
   const skip = () =>
     run("save", async () => {
       await api("save", { preset: "none" });
@@ -195,7 +197,12 @@ export default function AiForm({
 
   return (
     <div className="ai-form">
-      {current && <div className="ai-test ok">{__("Сейчас подключено:")}{" "}{current}</div>}
+      {current &&
+        (keyLost ? (
+          <div className="ai-test fail">{__("Выбран {0}, но ключа нет - он не переносится в копии без пароля. Вставьте ключ снова.", { 0: current })}</div>
+        ) : (
+          <div className="ai-test ok">{__("Сейчас подключено:")}{" "}{current}</div>
+        ))}
       <GeminiQuick api={api} onDone={() => load().then(onSaved)} />
       {allowSkip && (
         <p>
