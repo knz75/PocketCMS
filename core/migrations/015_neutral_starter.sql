@@ -1,0 +1,21 @@
+-- v1.5: стартовая главная без «бизнес»-текстов: CMS для любого сайта (компания, хобби, клуб, библиотека).
+-- Секции, которые владелец не трогал (текст совпадает с прежней заготовкой), заменяются нейтральными
+-- примерами с пометкой sample - редактор показывает «пример, замените текст».
+-- «Цифры» и «Отзывы» из старой заготовки убираются: без настоящих данных они только мешают.
+-- Тронутые секции не меняются.
+
+update pages set sections = coalesce((
+  select jsonb_agg(n order by i) from (
+    select i, case
+    when e->>'type' = 'hero' and e->>'title' = 'Расскажите здесь главное о вашем деле' and e->>'text' = 'Это пример главной страницы. Каждая полоса - секция: откройте «Страницы» в админке и поменяйте тексты, фото и порядок под себя.' then jsonb_set('{"type": "hero", "variant": "center", "title": "Заголовок", "text": "Коротко: о чём этот сайт и для кого. Это пример - поменяйте текст в админке, раздел «Страницы».", "button_label": "Подробнее", "button_href": "#features", "sample": true}'::jsonb, '{title}', coalesce((select value from settings where key = 'project_name'), '"Заголовок"'::jsonb))
+    when e->>'type' = 'features' and e->>'title' = 'Три причины выбрать нас' and e->'items' = '[{"title": "Качество", "text": "Делаем на совесть и отвечаем за результат."}, {"title": "Сроки", "text": "Соблюдаем сроки, о которых договорились."}, {"title": "Честные цены", "text": "Цена известна заранее, без скрытых доплат."}]'::jsonb then '{"type": "features", "variant": "cards", "title": "Главное коротко", "items": [{"title": "Первое", "text": "Короткое пояснение в одно-два предложения."}, {"title": "Второе", "text": "Короткое пояснение в одно-два предложения."}, {"title": "Третье", "text": "Короткое пояснение в одно-два предложения."}], "sample": true}'::jsonb
+    when e->>'type' = 'split' and e->>'title' = 'Расскажите свою историю' and e->>'text' = 'Как начиналось дело, что для вас важно и чем вы отличаетесь от других. Добавьте сюда фото мастерской, команды или товара.' then '{"type": "split", "variant": "image-left", "scheme": "alt", "title": "Заголовок рассказа", "text": "Здесь рассказ, история или описание. Рядом - фото: загрузите его в настройках секции.", "sample": true}'::jsonb
+    when e->>'type' = 'stats' and not e ? 'title' and e->'items' = '[{"label": "10+", "title": "лет опыта"}, {"label": "500", "title": "довольных клиентов"}, {"label": "24/7", "title": "на связи"}]'::jsonb then null
+    when e->>'type' = 'testimonials' and e->>'title' = 'Отзывы клиентов' and e->'items' = '[{"text": "Всё сделали быстро и аккуратно. Рекомендую!", "title": "Анна", "label": "Варшава"}, {"text": "Приятно работать с людьми, которые знают своё дело.", "title": "Марек", "label": "Краков"}, {"text": "Обращаюсь уже второй раз, всегда доволен.", "title": "Ольга", "label": "Гданьск"}]'::jsonb then null
+    when e->>'type' = 'faq' and e->>'title' = 'Частые вопросы' and e->>'text' = 'Не нашли ответ - напишите нам.' and e->'items' = '[{"title": "Сколько это стоит?", "text": "Цена зависит от объёма работ. Напишите нам - посчитаем бесплатно."}, {"title": "Как быстро вы делаете?", "text": "Обычно от 3 до 7 дней."}, {"title": "Есть ли гарантия?", "text": "Да, на все работы - 12 месяцев."}]'::jsonb then '{"type": "faq", "variant": "side", "title": "Вопросы и ответы", "items": [{"title": "Первый вопрос?", "text": "Ответ на вопрос."}, {"title": "Второй вопрос?", "text": "Ответ на вопрос."}], "sample": true}'::jsonb
+    when e->>'type' = 'button' and e->>'title' = 'Готовы начать?' and e->>'text' = 'Оставьте заявку - перезвоним и всё расскажем.' then '{"type": "button", "variant": "band", "scheme": "accent", "title": "Остались вопросы?", "text": "Напишите - ответим.", "button_label": "Связаться", "button_href": "#contacts", "sample": true}'::jsonb
+    when e->>'type' = 'contacts' and e->>'title' = 'Свяжитесь с нами' and e->>'text' = 'Позвоните или напишите в удобный мессенджер - ответим в течение часа в рабочее время.' and not e ? 'items' then '{"type": "contacts", "variant": "split", "title": "Контакты", "text": "Как с нами связаться.", "sample": true}'::jsonb
+    else e end as n
+    from jsonb_array_elements(sections) with ordinality as t(e, i)
+  ) x where n is not null), '[]'::jsonb)
+where is_home and jsonb_typeof(sections) = 'array';

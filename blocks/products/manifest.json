@@ -1,0 +1,27 @@
+{
+  "id": "products",
+  "title": "Товары",
+  "version": "0.1.0",
+  "schema": "schema.json",
+  "master_schema": "master.json",
+  "prompt": "prompt.md",
+  "publishes": [
+    "product.created",
+    "product.updated",
+    "product.deleted"
+  ],
+  "subscribes": [],
+  "reads": [
+    "category.list"
+  ],
+  "store_slots": [],
+  "tables": [
+    "products",
+    "categories"
+  ],
+  "ui": "list_form_master",
+  "ai": {
+    "optional": true
+  },
+  "description": "Товары и цены: список, форма с фото и ИИ-мастер, который заполняет карточку из любого текста. Показывает их на сайте блок «Витрина»."
+}

@@ -1,0 +1,24 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["product_id", "name", "price", "currency", "description", "sku", "weight_kg", "attributes", "category_id"],
+  "properties": {
+    "product_id": { "type": ["string", "null"] },
+    "name": { "type": ["string", "null"] },
+    "price": { "type": ["number", "null"] },
+    "currency": { "type": "string" },
+    "description": { "type": ["string", "null"] },
+    "sku": { "type": ["string", "null"] },
+    "weight_kg": { "type": ["number", "null"] },
+    "attributes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "value"],
+        "properties": { "key": { "type": "string" }, "value": { "type": "string" } }
+      }
+    },
+    "category_id": { "type": ["integer", "null"] }
+  }
+}

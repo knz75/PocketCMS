@@ -1,0 +1,21 @@
+{
+  "id": "showcase",
+  "title": "Витрина",
+  "description": "Каталог товаров на сайте: страница «Каталог» с карточками и отдельная страница каждого товара. Нужен блок «Товары».",
+  "version": "0.2.0",
+  "routes": 50,
+  "publishes": [],
+  "subscribes": [
+    "product.created",
+    "product.updated",
+    "product.deleted"
+  ],
+  "reads": [
+    "products.published"
+  ],
+  "store_slots": [],
+  "ui": "none",
+  "requires": [
+    "products"
+  ]
+}

@@ -1,0 +1,19 @@
+# Свой сервер с Docker: скопируйте папку CMS на сервер и выполните
+#   docker compose up -d
+# Сайт откроется на http://адрес-сервера (порт 80). Данные - в томе cms-data, переживают перезапуск и обновления.
+# Обновить CMS: положить новую версию в эту папку и снова  docker compose up -d --build
+services:
+  cms:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "80:3000"
+    volumes:
+      - cms-data:/app/data
+    environment:
+      # Необязательно: внешняя база PostgreSQL вместо встроенной
+      # DATABASE_URL: postgresql://user:password@host:5432/cms
+      # SECRETS_KEY: ...   # ключ шифрования; без него CMS создаст свой в томе данных
+      NODE_ENV: production
+volumes:
+  cms-data:

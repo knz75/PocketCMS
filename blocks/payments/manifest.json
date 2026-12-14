@@ -1,0 +1,18 @@
+{
+  "id": "payments",
+  "title": "Оплата",
+  "version": "1.0.0",
+  "publishes": [
+    "payments.paid",
+    "payments.pay_claimed"
+  ],
+  "subscribes": [],
+  "reads": [],
+  "store_slots": [],
+  "ui": "none",
+  "admin_page": "/admin/payments",
+  "ai": {
+    "optional": true
+  },
+  "description": "Приём оплаты: PayPal (нужен только e-mail), перевод или BLIK по телефону, Stripe (карты, BLIK, Przelewy24). Ссылка на оплату по любой записи, предоплата после формы на сайте, отметка «оплачено» сама. ИИ поможет настроить."
+}

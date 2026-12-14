@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "repairs",
+  "title": "Ремонты",
+  "version": "1.0.0",
+  "description": "Машины в ремонте: клиент, неисправность, запчасти, стоимость и этап работы. Только для админки. Требует блок «Клиенты».",
+  "author": "Пример из комплекта CMS",
+  "item": { "name": "Ремонт", "plural": "Ремонты" },
+  "fields": [
+    { "key": "title", "label": "Машина и работа", "type": "text", "required": true, "hint": "Например «Opel Astra - стук подвески»" },
+    { "key": "client", "label": "Клиент", "type": "ref", "ref": "clients", "required": true },
+    { "key": "plate", "label": "Госномер", "type": "text", "max": 20 },
+    { "key": "problem", "label": "Неисправность", "type": "textarea" },
+    { "key": "parts", "label": "Запчасти", "type": "textarea", "hint": "Что заказано и откуда" },
+    { "key": "price", "label": "Стоимость", "type": "number", "min": 0, "suffix": "zł" },
+    { "key": "paid", "label": "Оплачено", "type": "checkbox" },
+    { "key": "ready_date", "label": "Готово к", "type": "date" }
+  ],
+  "title_field": "title",
+  "order": "newest",
+  "statuses": [
+    { "key": "accepted", "label": "Принят", "color": "gray" },
+    { "key": "diagnostics", "label": "Диагностика", "color": "purple" },
+    { "key": "waiting_parts", "label": "Ждём запчасти", "color": "yellow" },
+    { "key": "in_work", "label": "В работе", "color": "blue" },
+    { "key": "ready", "label": "Готов", "color": "green" },
+    { "key": "done", "label": "Выдан", "color": "gray" }
+  ],
+  "ai": {
+    "instructions": "Пользователь диктует, какая машина приехала и что с ней. Название - марка, модель и коротко работа («Opel Astra - стук подвески»). client - имя клиента из списка. Госномер, цену и дату не выдумывай.",
+    "example": "Вход: «Иванов пригнал астру WX 12345, стучит спереди справа, нужна стойка»"
+  }
+}

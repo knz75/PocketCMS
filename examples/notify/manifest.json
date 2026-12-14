@@ -1,0 +1,10 @@
+{
+  "id": "notify",
+  "title": "Уведомления (тест)",
+  "version": "0.0.1",
+  "publishes": [],
+  "subscribes": ["product.created"],
+  "reads": [],
+  "store_slots": [],
+  "ui": "none"
+}

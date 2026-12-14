@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "id": "requests",
+  "title": "Заявки",
+  "version": "1.0.0",
+  "description": "Заявки с сайта: посетитель оставляет имя, телефон и что случилось. Заявка приходит со статусом «Новая» и на сайте не видна.",
+  "author": "Пример из комплекта CMS",
+  "item": {
+    "name": "Заявка",
+    "plural": "Заявки"
+  },
+  "fields": [
+    {
+      "key": "name",
+      "label": "Имя",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "phone",
+      "label": "Телефон",
+      "type": "phone",
+      "required": true,
+      "public": false
+    },
+    {
+      "key": "car",
+      "label": "Машина",
+      "type": "text",
+      "hint": "Марка, модель, год"
+    },
+    {
+      "key": "problem",
+      "label": "Что случилось",
+      "type": "textarea"
+    },
+    {
+      "key": "note",
+      "label": "Заметка менеджера",
+      "type": "textarea",
+      "public": false
+    }
+  ],
+  "title_field": "name",
+  "statuses": [
+    {
+      "key": "new",
+      "label": "Новая",
+      "color": "blue"
+    },
+    {
+      "key": "called",
+      "label": "Перезвонили",
+      "color": "yellow"
+    },
+    {
+      "key": "booked",
+      "label": "Записан",
+      "color": "green"
+    },
+    {
+      "key": "rejected",
+      "label": "Отказ",
+      "color": "gray"
+    }
+  ],
+  "form": {
+    "title": "Запись на ремонт",
+    "fields": [
+      "name",
+      "phone",
+      "car",
+      "problem"
+    ],
+    "button": "Записаться",
+    "success": "Спасибо! Перезвоним в течение часа в рабочее время.",
+    "consent": "Согласен на обработку моих данных для ответа на заявку",
+    "path": "zapis",
+    "menu": "Запись"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["step", "say", "draft", "missing_required", "question_field"],
+  "properties": {
+    "step": { "type": "string", "enum": ["collect_input", "clarify", "draft_review", "done", "redirect"] },
+    "say": { "type": "string" },
+    "draft": { "anyOf": [{ "$ref": "schema.json" }, { "type": "null" }] },
+    "missing_required": { "type": "array", "items": { "type": "string" } },
+    "question_field": { "type": ["string", "null"] }
+  }
+}

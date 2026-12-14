@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "reviews",
+  "title": "Отзывы",
+  "version": "1.0.0",
+  "description": "Отзывы клиентов списком на отдельной странице.",
+  "item": { "name": "Отзыв", "plural": "Отзывы" },
+  "fields": [
+    { "key": "name", "label": "Имя клиента", "type": "text", "required": true, "max": 80 },
+    { "key": "rating", "label": "Оценка", "type": "select", "options": ["5", "4", "3", "2", "1"] },
+    { "key": "text", "label": "Отзыв", "type": "textarea", "required": true, "max": 1500 },
+    { "key": "date", "label": "Дата", "type": "date" }
+  ],
+  "title_field": "name",
+  "order": "newest",
+  "site": { "path": "otzyvy", "title": "Отзывы", "menu": "Отзывы", "menu_order": 60, "layout": "list", "card": ["rating", "text", "date"] }
+}

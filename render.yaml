@@ -1,0 +1,14 @@
+# Render.com (бесплатный тариф): New -> Blueprint -> выбрать репозиторий с CMS.
+# Диск на бесплатном тарифе стирается при каждом перезапуске, поэтому база - внешняя:
+# создайте бесплатную PostgreSQL (например, на neon.tech) и вставьте строку подключения в DATABASE_URL.
+# SECRETS_KEY Render создаст сам. Подробно: docs/install.md
+services:
+  - type: web
+    name: cms
+    runtime: docker
+    plan: free
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRETS_KEY
+        generateValue: true

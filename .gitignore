@@ -1,0 +1,10 @@
+node_modules
+.next
+.env
+.env.local
+next-env.d.ts
+*.tsbuildinfo
+# настройки сервера и ключ шифрования (пишет мастер установки)
+data/
+release/
+.claude/

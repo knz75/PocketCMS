@@ -1,0 +1,75 @@
+{
+  "format": 1,
+  "id": "clients",
+  "title": "Клиенты",
+  "version": "1.1.0",
+  "description": "База клиентов: имя, телефон, заметки. Только для админки. На клиента ссылаются «Ремонты»; в карточке клиента видны его долг и ремонты в работе.",
+  "author": "Пример из комплекта CMS",
+  "item": {
+    "name": "Клиент",
+    "plural": "Клиенты"
+  },
+  "fields": [
+    {
+      "key": "name",
+      "label": "Имя",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "phone",
+      "label": "Телефон",
+      "type": "phone"
+    },
+    {
+      "key": "email",
+      "label": "E-mail",
+      "type": "email"
+    },
+    {
+      "key": "note",
+      "label": "Заметки",
+      "type": "textarea"
+    }
+  ],
+  "title_field": "name",
+  "order": "title",
+  "totals": [
+    {
+      "key": "debt",
+      "label": "Долг",
+      "op": "sum",
+      "block": "repairs",
+      "link": "client",
+      "value": "price",
+      "where": {
+        "paid": false
+      },
+      "stages": [
+        "ready",
+        "done"
+      ],
+      "suffix": "zł"
+    },
+    {
+      "key": "in_work",
+      "label": "Машин в работе",
+      "op": "count",
+      "block": "repairs",
+      "link": "client",
+      "stages": [
+        "accepted",
+        "diagnostics",
+        "waiting_parts",
+        "in_work"
+      ]
+    },
+    {
+      "key": "visits",
+      "label": "Всего ремонтов",
+      "op": "count",
+      "block": "repairs",
+      "link": "client"
+    }
+  ]
+}

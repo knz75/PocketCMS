@@ -1,0 +1,12 @@
+{
+  "id": "theme",
+  "title": "Оформление",
+  "description": "Внешний вид всего сайта: шапка с логотипом и меню, подвал, цвета и шрифты. Три готовые темы с предпросмотром.",
+  "version": "0.1.0",
+  "theme": true,
+  "publishes": ["theme.updated"],
+  "subscribes": [],
+  "reads": ["menu", "settings.project_name"],
+  "store_slots": [],
+  "ui": "settings"
+}

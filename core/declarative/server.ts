@@ -1,0 +1,76 @@
+import "server-only";
+import { llmEnabled } from "../llm";
+import { mediaUrls } from "../media";
+import type { BlockRow, BlockServer, MenuItem, RouteMatch } from "../registry/types";
+import { declarativeMaster } from "./master";
+import { computeTotals, lowWarnings, deleteRecord, getRecord, getRecordBySlug, listRecords, refOptions, refUsage, resolveRefs, saveRecord, setRecordStage, setRecordStatus, stageCounts } from "./records";
+import type { BlockSpec } from "./spec";
+
+/** Описание блока из строки реестра (уже проверено при установке). */
+export const specOf = (b: BlockRow): BlockSpec | null => (b.kind === "declarative" && b.spec ? (b.spec as BlockSpec) : null);
+
+/**
+ * Серверная часть загруженного блока - её строит ядро по описанию.
+ * Контракт тот же, что у встроенных блоков (BlockServer), поэтому API, сайт и
+ * холст работают с ними одинаково.
+ */
+export function declarativeServer(s: BlockSpec): BlockServer {
+  const str = (b: unknown, k: string) => String((b as Record<string, unknown>)?.[k] ?? "");
+  return {
+    apply: (body) => saveRecord(s, (body ?? {}) as Record<string, unknown>),
+    master: (body) => declarativeMaster(s, body),
+    actions: {
+      /** Описание для админки: поля формы, подписи. */
+      spec: async () => ({ spec: s, ai: !!s.ai && (await llmEnabled()) }),
+      list: async (b) => {
+        const stage = str(b, "stage") || undefined;
+        const rows = await listRecords(s, { stage });
+        const urls = s.image_field ? await mediaUrls(rows.map((r) => r.data[s.image_field!] as string | null)) : {};
+        const refs = await resolveRefs(s, rows.map((r) => r.data));
+        const refFields = s.fields.filter((f) => f.type === "ref");
+        return rows.map((r) => ({
+          id: r.id,
+          title: String(r.data[s.title_field] ?? ""),
+          status: r.status,
+          stage: r.stage,
+          slug: r.slug,
+          image: s.image_field ? (urls[String(r.data[s.image_field])] ?? null) : null,
+          // Связанные записи одной строкой: "Иванов Пётр"
+          refs: refFields.map((f) => refs[String(r.data[f.key])]?.title).filter(Boolean).join(" · "),
+          warn: lowWarnings(s, r.data),
+        }));
+      },
+      /** Сколько записей в каждом статусе. */
+      counts: async () => (s.statuses ? stageCounts(s) : {}),
+      /** Сменить статус записи. */
+      stage: async (b) => setRecordStage(s, str(b, "id"), str(b, "stage")),
+      /** Варианты для поля-связи: записи связанного блока. */
+      ref_options: async (b) => refOptions(s, str(b, "field")),
+      /** Итоги записи (сумма, количество по связанным). */
+      totals: async (b) => computeTotals(s, str(b, "id")),
+      /** Записи других блоков, которые ссылаются на эту. */
+      backlinks: async (b) => refUsage(s, str(b, "id")),
+      get: async (b) => {
+        const r = await getRecord(s, str(b, "id"));
+        if (!r) throw new Error("Запись не найдена");
+        return r;
+      },
+      delete: async (b) => deleteRecord(s, str(b, "id")),
+      status: async (b) => ({ ok: await setRecordStatus(s, str(b, "id"), str(b, "status") === "draft" ? "draft" : "published") }),
+    },
+    route: async (path): Promise<RouteMatch | null> => {
+      if (s.form?.path && path.length === 1 && path[0] === s.form.path) return { title: s.form.title, component: "decl-form", props: { blockId: s.id } };
+      if (!s.site || path[0] !== s.site.path) return null;
+      if (path.length === 1) return { title: s.site.title, component: "decl-list", props: { blockId: s.id } };
+      if (path.length === 2 && s.site.detail) {
+        const r = await getRecordBySlug(s, path[1]);
+        if (r) return { title: String(r.data[s.title_field] ?? s.item.name), component: "decl-item", props: { blockId: s.id, id: r.id } };
+      }
+      return null;
+    },
+    menu: async (): Promise<MenuItem[]> => [
+      ...(s.site?.menu ? [{ title: s.site.menu, href: `/${s.site.path}`, order: s.site.menu_order ?? 30 }] : []),
+      ...(s.form?.menu && s.form.path ? [{ title: s.form.menu, href: `/${s.form.path}`, order: (s.site?.menu_order ?? 30) + 1 }] : []),
+    ],
+  };
+}

@@ -1,0 +1,13 @@
+{
+  "id": "pages",
+  "title": "Страницы",
+  "description": "Обычные страницы сайта: Главная, О нас, Услуги, Контакты. Заголовок, текст и картинка; страницы сами попадают в меню.",
+  "version": "0.1.0",
+  "routes": 10,
+  "publishes": ["page.created", "page.updated", "page.deleted"],
+  "subscribes": [],
+  "reads": [],
+  "store_slots": [],
+  "tables": ["pages"],
+  "ui": "list_form"
+}
