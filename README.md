@@ -24,6 +24,8 @@ Open http://localhost:3000. The installer starts. Pick **Built-in database**: an
 Seven steps later you have a site and an admin panel. AI is optional and can be skipped.
 
 Docker: `docker compose up -d` (site on port 80, data in a volume).
+On a server (Docker, Render, `npm start`) the installer first asks for an **install code**: the CMS prints it to the
+server log on start, so a stranger who opens a fresh site first cannot take it over. `npm run dev` skips it.
 Hosting (Render, a VPS, any Node.js host): [docs/install.md](docs/install.md) (in Russian for now).
 Requirements: Node.js 22+, 512 MB RAM, PostgreSQL 13+ or the built-in database.
 
@@ -90,7 +92,7 @@ counts tokens and stops at a monthly limit you set.
   uploaded ones are data (`core/declarative`).
 - `core/capabilities.ts` lists what the CMS can and cannot do. The AI reads it, so it does not promise
   features that are not there.
-- 283 tests (`npm test`), each test file on its own in-memory PostgreSQL.
+- 286 tests (`npm test`), each test file on its own in-memory PostgreSQL.
 - Changing it with an AI assistant? [`AGENTS.md`](AGENTS.md) tells it what the core owns and how to extend
   it instead of rewriting (Cursor, Copilot and Codex read it; Claude Code gets it via `CLAUDE.md`).
 
@@ -104,7 +106,10 @@ over a single connection and suits small sites; use your own PostgreSQL for more
 
 ## Status
 
-Early: v1.17.4, a one-person project. Issues and feedback are welcome.
+v1.17.5, a one-person project, developed as time allows. The code is a snapshot of December 2026:
+before putting it online, update the dependencies (`npm outdated`, `npm audit`) - or ask your AI assistant to,
+it will find [AGENTS.md](AGENTS.md). For changes of your own, work with your AI assistant on the same
+basis; issues and feedback are welcome too.
 Changes by version: [CHANGELOG.md](CHANGELOG.md). Full manual (Russian): [docs/manual.ru.md](docs/manual.ru.md).
 
 ## License

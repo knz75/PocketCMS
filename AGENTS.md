@@ -41,6 +41,13 @@ Read this before proposing anything.
   admin dictionaries into public site client code.
 - **Keep each file's line endings** (some files are CRLF, most are LF).
 
+## Before deploying
+
+- The repository is a snapshot (December 2026). Update dependencies first (`npm outdated`, `npm audit fix`),
+  then run the checks below. Read the Next.js note at the end of this file before upgrading Next.js.
+- A fresh production install is locked by an install code printed to the server log
+  (`core/system/install-code.ts`, or set `INSTALL_CODE`). Tell the user where to find it; never disable the check.
+
 ## Checks
 
 - `npm test` - vitest; each test file gets its own in-memory PostgreSQL (`tests/db.ts`).

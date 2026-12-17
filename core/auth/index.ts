@@ -71,7 +71,7 @@ export async function countUsers(role = "admin"): Promise<number> {
   return r.n as number;
 }
 
-async function httpsRequest(): Promise<boolean> {
+export async function httpsRequest(): Promise<boolean> {
   if (process.env.COOKIE_INSECURE === "1" || process.env.NODE_ENV !== "production") return false;
   try {
     const proto = (await headers()).get("x-forwarded-proto")?.split(",")[0].trim().toLowerCase();

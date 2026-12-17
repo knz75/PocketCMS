@@ -17,6 +17,11 @@ import { checkEnvironment } from "@/core/system/env-check";
 import { BackupError, MAX_BACKUP, restoreBackup } from "@/core/backup";
 import { fail, json, notFound, readJson } from "../../_lib";
 import { BodyTooLarge, readForm } from "@/core/http/body";
+import { clientIp } from "@/core/http/limit";
+import { httpsRequest } from "@/core/auth";
+import { INSTALL_COOKIE, logInstallCode, sameCode, tooManyTries } from "@/core/system/install-code";
+import { cookies } from "next/headers";
+import { installGate } from "../gate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,6 +56,8 @@ function dbError(e: unknown): string {
 
 export async function GET(_req: Request, ctx: { params: Promise<{ step: string }> }) {
   if (await isInstalled().catch(() => false)) return notFound();
+  const gate = await installGate();
+  if (gate) return gate;
   const { step } = await ctx.params;
 
   if (step === "env") return json({ items: checkEnvironment() });
@@ -101,6 +108,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ step: string }
 export async function POST(req: Request, ctx: { params: Promise<{ step: string }> }) {
   if (await isInstalled().catch(() => false)) return notFound();
   const { step } = await ctx.params;
+  if (step === "code") return codeStep(req);
+  const gate = await installGate();
+  if (gate) return gate;
   if (step === "restore") return restoreStep(req);
   const body = await readJson(req);
 
@@ -180,6 +190,26 @@ export async function POST(req: Request, ctx: { params: Promise<{ step: string }
   }
 
   return notFound();
+}
+
+/** Код установки из лога сервера: верный - cookie на 12 часов, дальше установщик открыт этому браузеру. */
+async function codeStep(req: Request) {
+  const ip = clientIp(req);
+  if (tooManyTries(ip)) return fail("Слишком много попыток. Подождите 15 минут", 429);
+  const { code } = await readJson(req);
+  if (!sameCode(String(code ?? ""))) {
+    tooManyTries(ip, true);
+    logInstallCode(); // напомнить код в логе - вдруг первая строка уже уехала
+    return fail("Неверный код");
+  }
+  (await cookies()).set(INSTALL_COOKIE, String(code).trim(), {
+    httpOnly: true,
+    sameSite: "strict",
+    secure: await httpsRequest(),
+    path: "/",
+    maxAge: 12 * 3600,
+  });
+  return json({ ok: true });
 }
 
 /**

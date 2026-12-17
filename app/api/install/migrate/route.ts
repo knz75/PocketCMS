@@ -1,6 +1,7 @@
 import { isInstalled } from "@/core/db/settings";
 import { migrate } from "@/core/migrations/runner";
 import { json, notFound } from "../../_lib";
+import { installGate } from "../gate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,11 +13,15 @@ export const dynamic = "force-dynamic";
  */
 export async function POST() {
   if (await isInstalled().catch(() => false)) return notFound();
+  const gate = await installGate();
+  if (gate) return gate;
   const res = await migrate();
   return json(res, res.ok ? 200 : 500);
 }
 
 export async function GET() {
   if (await isInstalled().catch(() => false)) return notFound();
+  const gate = await installGate();
+  if (gate) return gate;
   return json({ hint: "POST для запуска миграций" });
 }

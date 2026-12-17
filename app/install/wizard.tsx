@@ -31,7 +31,53 @@ async function api(path: string, body?: unknown) {
   return data;
 }
 
-export default function Wizard() {
+export default function Wizard({ needCode }: { needCode: boolean }) {
+  const [locked, setLocked] = useState(needCode);
+  if (locked)
+    return (
+      <main className="install">
+        <LangSwitch />
+        <h1>{__("Установка CMS")}</h1>
+        <section className="panel">
+          <CodeStep onOk={() => setLocked(false)} />
+        </section>
+      </main>
+    );
+  return <Steps />;
+}
+
+/** Код установки из лога сервера: без него чужой человек не займёт свежий сайт. */
+function CodeStep({ onOk }: { onOk: () => void }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError(null);
+        api("code", { code })
+          .then(onOk)
+          .catch((err) => setError((err as Error).message))
+          .finally(() => setBusy(false));
+      }}
+    >
+      <h2>{__("Код установки")}</h2>
+      <p className="muted">{__("Он в логе сервера: строка «Код установки». На хостинге - вкладка логов, в Docker - docker compose logs.")}</p>
+      <label className="field">
+        <span>{__("Код")}</span>
+        <input value={code} onChange={(e) => setCode(e.target.value)} required autoFocus autoComplete="off" spellCheck={false} placeholder="XXXXX-XXXXX" />
+      </label>
+      <button className="btn primary" disabled={busy}>
+        {__("Продолжить")}
+      </button>
+      {error && <div className="err">{error}</div>}
+    </form>
+  );
+}
+
+function Steps() {
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

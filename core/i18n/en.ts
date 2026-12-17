@@ -1675,4 +1675,11 @@ export const EN: Record<string, string> = {
   "Проверяю копию…": "Checking the backup…",
   "Восстанавливаю данные… Это может занять минуту, не закрывайте страницу.": "Restoring data… This can take a minute, do not close the page.",
   "Переношу сайт… Это может занять минуту, не закрывайте страницу.": "Moving the site… This can take a minute, do not close the page.",
+  "Код установки": "Install code",
+  "Он в логе сервера: строка «Код установки». На хостинге - вкладка логов, в Docker - docker compose logs.": "It is in the server log: the line “Install code”. On a hosting - the Logs tab, in Docker - docker compose logs.",
+  "Код": "Code",
+  "Продолжить": "Continue",
+  "Нужен код установки": "Install code required",
+  "Неверный код": "Wrong code",
+  "Слишком много попыток. Подождите 15 минут": "Too many attempts. Wait 15 minutes",
 };

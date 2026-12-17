@@ -3,11 +3,12 @@
 // в /core/migrations, они применяются до приёма запросов (как обновление БД в WordPress).
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { logInstallCode } = await import("./core/system/install-code");
   const { readConfig, isEmbedded } = await import("./core/db/config");
   if (isEmbedded()) await (await import("./core/db/embedded")).startEmbedded();
-  if (!process.env.DATABASE_URL?.trim() && !readConfig().database_url && !isEmbedded()) return;
+  if (!process.env.DATABASE_URL?.trim() && !readConfig().database_url && !isEmbedded()) return logInstallCode();
   const { isInstalled } = await import("./core/db/settings");
-  if (!(await isInstalled())) return; // до установки миграции запускает /install
+  if (!(await isInstalled())) return logInstallCode(); // до установки миграции запускает /install
   const { migrate, pendingMigrations } = await import("./core/migrations/runner");
   const pending = await pendingMigrations();
   if (pending.length) {
