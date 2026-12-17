@@ -31,6 +31,7 @@ export async function GET() {
     project_name: s.project_name ?? "",
     tagline: s.tagline ?? "",
     language,
+    languages: (s.languages ?? []).filter((l) => l !== language),
     currency: s.currency ?? "PLN",
     site_strings: s.site_strings ?? {},
     contacts,
@@ -54,12 +55,19 @@ export async function POST(req: Request) {
   await setSetting("project_name", name);
   await setSetting("tagline", tagline);
   await setSetting("language", language);
+  // Другие языки сайта: до 10, без основного. Убранный язык - переводы остаются (вернули - снова на месте).
+  const raw = Array.isArray(b.languages) ? b.languages : [];
+  const languages = [...new Set(raw.filter((l): l is string => isLanguage(l) && l !== language))];
+  if (languages.length > 10) return fail("Не больше 10 других языков");
+  await setSetting("languages", languages);
   const prev = await getSettings();
   // Свои надписи хранятся по языкам: переключились на другой и обратно - правки не пропали.
   const all = { ...(prev.site_strings ?? {}) };
-  const mine = cleanStrings(language, (b.site_strings as Record<string, unknown> | undefined)?.[language]);
-  if (Object.keys(mine).length) all[language] = mine;
-  else delete all[language];
+  for (const l of [language, ...languages]) {
+    const mine = cleanStrings(l, (b.site_strings as Record<string, unknown> | undefined)?.[l]);
+    if (Object.keys(mine).length) all[l] = mine;
+    else delete all[l];
+  }
   await setSetting("site_strings", all);
   // Валюта сайта. Цены не пересчитываются (как в Shopify) - меняется только валюта товаров.
   if ((prev.currency ?? "PLN") !== currency) {

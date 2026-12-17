@@ -13,6 +13,8 @@ interface Data {
   project_name: string;
   tagline: string;
   language: string;
+  /** Другие языки сайта: /en/..., тексты - в «Переводах» */
+  languages: string[];
   currency: string;
   site_strings: Record<string, Record<string, string>>;
   contacts: SiteContacts;
@@ -34,6 +36,7 @@ export default function SiteSettings() {
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMsg, setAiMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [strLang, setStrLang] = useState("");
   const router = useRouter();
 
   useEffect(() => {
@@ -47,19 +50,24 @@ export default function SiteSettings() {
   if (!d) return <main className="install">{__("Загрузка…")}</main>;
 
   const dirty = JSON.stringify(d) !== saved;
-  const hasBuiltin = !!BUILTIN[d.language];
-  const mine = d.site_strings[d.language] ?? {};
-  const shown = siteStrings(d.language, mine);
-  const setStr = (k: SiteKey, v: string) => setD({ ...d, site_strings: { ...d.site_strings, [d.language]: { ...mine, [k]: v } } });
-  async function translate() {
+  const all = [d.language, ...d.languages.filter((l) => l !== d.language)];
+  // Надписи какого языка правим: основного или другого языка сайта.
+  const sl = all.includes(strLang) ? strLang : d.language;
+  const hasBuiltin = !!BUILTIN[sl];
+  const mine = d.site_strings[sl] ?? {};
+  const shown = siteStrings(sl, mine);
+  const setStr = (k: SiteKey, v: string) => setD({ ...d, site_strings: { ...d.site_strings, [sl]: { ...mine, [k]: v } } });
+  const noStrings = all.filter((l) => !BUILTIN[l] && !d.site_strings[l]);
+  async function translate(lang = sl) {
     if (!d) return;
     setAiBusy(true);
     setAiMsg(null);
     try {
-      const r = await fetch("/api/settings/site/translate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ language: d.language }) });
+      const r = await fetch("/api/settings/site/translate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ language: lang }) });
       const x = await r.json();
       if (!r.ok) throw new Error(x.error ?? __("Не получилось"));
-      setD({ ...d, site_strings: { ...d.site_strings, [d.language]: x.strings } });
+      setD((cur) => (cur ? { ...cur, site_strings: { ...cur.site_strings, [lang]: x.strings } } : cur));
+      setStrLang(lang);
       setAiMsg({ ok: true, text: __("Готово. Проверьте надписи ниже и нажмите «Сохранить».") });
     } catch (e) {
       setAiMsg({ ok: false, text: (e as Error).message });
@@ -149,7 +157,7 @@ export default function SiteSettings() {
               </optgroup>
             </select>
             <small className="muted">
-              {__("На этом языке кнопки и сообщения сайта, формат дат и чисел. Тексты страниц вы пишете сами на любом языке.")}
+              {__("Основной язык: на нём вы пишете тексты в админке, на нём кнопки и сообщения сайта, формат дат и чисел.")}
               {dirOf(d.language) === "rtl" && __(" Сайт будет читаться справа налево.")}
             </small>
           </label>
@@ -178,29 +186,73 @@ export default function SiteSettings() {
             </small>
           </label>
         </div>
-        {!hasBuiltin && !d.site_strings[d.language] && (
-          <div className="hint-box">
-            {__("Для языка «")}{languageName(d.language, adminLang())}{__("» нет готового перевода надписей сайта - пока они на английском.")}{" "}
-            <button type="button" className="btn primary sm" disabled={aiBusy} onClick={translate}>
+        <div className="field">
+          <span>{__("Другие языки сайта")}</span>
+          <div className="lang-chips">
+            {d.languages.map((l) => (
+              <span key={l} className="chip lang-chip">
+                {languageLabel(l, adminLang())}
+                <button type="button" aria-label={__("Убрать")} title={__("Убрать")} onClick={() => setD({ ...d, languages: d.languages.filter((x) => x !== l) })}>
+                  ×
+                </button>
+              </span>
+            ))}
+            {d.languages.length < 10 && (
+              <select className="lang-add" value="" onChange={(e) => e.target.value && setD({ ...d, languages: [...d.languages, e.target.value] })}>
+                <option value="">{__("+ Добавить язык")}</option>
+                {LANGUAGE_CODES.filter((c) => c !== d.language && !d.languages.includes(c))
+                  .map((c) => ({ c, n: languageName(c, adminLang()) }))
+                  .sort((a, b) => a.n.localeCompare(b.n, adminLang()))
+                  .map(({ c }) => (
+                    <option key={c} value={c}>
+                      {languageLabel(c, adminLang())}
+                    </option>
+                  ))}
+              </select>
+            )}
+          </div>
+          <small className="muted">
+            {d.languages.length ? (
+              <>
+                {__("Адреса:")} {d.languages.map((l) => `/${l}/…`).join(", ")}. {__("Тексты переводятся в разделе")} <a href="/admin/translate">{__("«Переводы»")}</a>.
+              </>
+            ) : (
+              __("Тот же сайт на других языках, с переключателем в шапке.")
+            )}
+          </small>
+        </div>
+        {noStrings.map((l) => (
+          <div key={l} className="hint-box">
+            {__("Для языка «")}{languageName(l, adminLang())}{__("» нет готового перевода надписей сайта - пока они на английском.")}{" "}
+            <button type="button" className="btn primary sm" disabled={aiBusy} onClick={() => translate(l)}>
               {aiBusy ? __("Перевожу…") : __("Перевести с ИИ")}
             </button>
           </div>
-        )}
+        ))}
         {aiMsg && <div className={`msg small ${aiMsg.ok ? "ok" : "err"}`}>{aiMsg.text}</div>}
         <details className="set-strings">
-          <summary>{__("Надписи на сайте (")}{languageName(d.language, adminLang())})</summary>
+          <summary>{__("Надписи на сайте (")}{languageName(sl, adminLang())})</summary>
+          {all.length > 1 && (
+            <div className="seg str-langs">
+              {all.map((l) => (
+                <button key={l} type="button" className={l === sl ? "on" : ""} onClick={() => setStrLang(l)}>
+                  {languageName(l, adminLang())}
+                </button>
+              ))}
+            </div>
+          )}
           <p className="muted small">
             {__("Кнопки, сообщения форм, страница оплаты - всё, что сайт пишет сам. Можно поправить любую надпись под себя; пустое поле - вернуть стандартную.")}
             {hasBuiltin && (
               <>
                 {" "}
-                <button type="button" className="link" disabled={aiBusy} onClick={translate}>
+                <button type="button" className="link" disabled={aiBusy} onClick={() => translate()}>
                   {aiBusy ? __("Перевожу…") : __("Перевести заново с ИИ")}
                 </button>
               </>
             )}
           </p>
-          <div className="str-list" dir={dirOf(d.language)}>
+          <div className="str-list" dir={dirOf(sl)}>
             {SITE_KEYS.map((k) => (
               <label key={k} className="field str-row">
                 <small dir="ltr">{RU[k]}</small>

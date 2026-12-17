@@ -23,6 +23,15 @@ describe("стартовые страницы на языке сайта", () =>
     expect(JSON.stringify(contacts.sections)).toContain("Get in touch");
   });
 
+  it("польский сайт: заготовки по-польски (из английских тоже)", async () => {
+    await localizeStarter("pl", "Pracownia");
+    const [contacts, home] = await pages();
+    expect(home.title).toBe("Strona główna");
+    expect(contacts.title).toBe("Kontakt");
+    expect(JSON.stringify(home.sections)).toContain("Najważniejsze w skrócie");
+    expect(JSON.stringify(home.sections)).not.toMatch(/The essentials|Learn more/);
+  });
+
   it("вернулись к русскому - заготовки снова русские", async () => {
     await localizeStarter("ru", "Spoke & Chain");
     const [contacts, home] = await pages();

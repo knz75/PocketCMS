@@ -5,6 +5,7 @@ import type { BlockRow, BlockServer, MenuItem, RouteMatch } from "../registry/ty
 import { declarativeMaster } from "./master";
 import { computeTotals, lowWarnings, deleteRecord, getRecord, getRecordBySlug, listRecords, refOptions, refUsage, resolveRefs, saveRecord, setRecordStage, setRecordStatus, stageCounts } from "./records";
 import type { BlockSpec } from "./spec";
+import { trRecords, trSpec } from "../translate";
 
 /** Описание блока из строки реестра (уже проверено при установке). */
 export const specOf = (b: BlockRow): BlockSpec | null => (b.kind === "declarative" && b.spec ? (b.spec as BlockSpec) : null);
@@ -15,6 +16,8 @@ export const specOf = (b: BlockRow): BlockSpec | null => (b.kind === "declarativ
  * холст работают с ними одинаково.
  */
 export function declarativeServer(s: BlockSpec): BlockServer {
+  // Сайт (route, menu) берёт подписи на языке страницы; остальное (админка) - оригинал.
+  const s0 = s;
   const str = (b: unknown, k: string) => String((b as Record<string, unknown>)?.[k] ?? "");
   return {
     apply: (body, ctx) => saveRecord(s, (body ?? {}) as Record<string, unknown>, { actor: ctx?.user }),
@@ -86,18 +89,23 @@ export function declarativeServer(s: BlockSpec): BlockServer {
       },
     },
     route: async (path): Promise<RouteMatch | null> => {
+      const s = await trSpec(s0);
       if (s.form?.path && path.length === 1 && path[0] === s.form.path) return { title: s.form.title, component: "decl-form", props: { blockId: s.id } };
       if (!s.site || path[0] !== s.site.path) return null;
       if (path.length === 1) return { title: s.site.title, component: "decl-list", props: { blockId: s.id } };
       if (path.length === 2 && s.site.detail) {
-        const r = await getRecordBySlug(s, path[1]);
+        const r0 = await getRecordBySlug(s, path[1]);
+        const [r] = r0 ? await trRecords(s, [r0]) : [];
         if (r) return { title: String(r.data[s.title_field] ?? s.item.name), component: "decl-item", props: { blockId: s.id, id: r.id } };
       }
       return null;
     },
-    menu: async (): Promise<MenuItem[]> => [
+    menu: async (): Promise<MenuItem[]> => {
+      const s = await trSpec(s0);
+      return [
       ...(s.site?.menu ? [{ title: s.site.menu, href: `/${s.site.path}`, order: s.site.menu_order ?? 30 }] : []),
       ...(s.form?.menu && s.form.path ? [{ title: s.form.menu, href: `/${s.form.path}`, order: (s.site?.menu_order ?? 30) + 1 }] : []),
-    ],
+      ];
+    },
   };
 }

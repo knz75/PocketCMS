@@ -1,4 +1,5 @@
 import { siteLang } from "@/core/site/lang";
+import { trPage } from "@/core/translate";
 import { contactAction, contactLabel, type SiteStrings } from "@/core/site/i18n";
 import { sql } from "@/core/db/pg";
 import { mediaUrls } from "@/core/media";
@@ -20,7 +21,9 @@ export interface PageData {
 export default async function PageView({ id }: { id: string }) {
   const [p] = await sql()`select title, body, image_id, sections from pages where id = ${id}`;
   if (!p) return null;
-  return <PageBody page={{ title: p.title as string, body: p.body as string, image_id: p.image_id as string | null, sections: (p.sections as Section[]) ?? [] }} />;
+  // На /en/... - перевод страницы, где он есть.
+  const page = await trPage(id, { title: p.title as string, body: p.body as string, image_id: p.image_id as string | null, sections: (p.sections as Section[]) ?? [] });
+  return <PageBody page={page} />;
 }
 
 /**

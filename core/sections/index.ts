@@ -370,8 +370,10 @@ export function cleanSections(raw: unknown, blocks: string[], blocksWithForm: st
   return { sections: out, errors };
 }
 
-/** Новая секция по заготовке. */
-export function newSection(type: SectionType): Section {
+/** Новая секция по заготовке. tr - перевод текстов-примеров на язык админки (редактор передаёт __). */
+export function newSection(type: SectionType, tr?: (s: string) => string): Section {
   const def = sectionDef(type)!;
-  return { type, ...structuredClone(def.preset), sample: true };
+  const preset = structuredClone(def.preset);
+  const t = (v: unknown): unknown => (typeof v === "string" && tr ? tr(v) : Array.isArray(v) ? v.map(t) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "variant" || k === "scheme" || k.endsWith("_href") ? x : t(x)])) : v);
+  return { type, ...(t(preset) as typeof preset), sample: true };
 }

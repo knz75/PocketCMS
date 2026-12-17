@@ -8,6 +8,8 @@ export type Settings = {
   tagline?: string;
   currency?: string;
   language?: string;
+  /** Другие языки сайта (кроме основного): /en/..., /de/... - тексты переводятся в «Переводах» */
+  languages?: string[];
   install_done?: boolean;
   llm?: Record<string, unknown>;
   /** Каналы уведомлений (без паролей - они в secrets) */

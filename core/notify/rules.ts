@@ -195,7 +195,8 @@ export async function renderMessage(
 ) {
   const refs = await resolveRefs(spec, [rec.data]);
   // Язык сообщений - тот, на котором владелец настраивал уведомления (сохраняется в notify_lang).
-  const lang: AdminLang = ((await getSettings().catch(() => ({}))) as { notify_lang?: string }).notify_lang === "en" ? "en" : "ru";
+  const want = ((await getSettings().catch(() => ({}))) as { notify_lang?: string }).notify_lang;
+  const lang: AdminLang = want === "en" || want === "pl" ? want : "ru";
   const t = (ru: string, vars?: Record<string, unknown>) => trIn(lang, ru, vars);
   const stageLabel = (k: unknown) => spec.statuses?.find((s) => s.key === k)?.label ?? "";
   const title = String(rec.data[spec.title_field] ?? "").trim() || t("без названия");

@@ -119,6 +119,8 @@ export interface BlockSpec {
   status_public?: boolean;
   form?: SpecForm;
   totals?: SpecTotal[];
+  /** Не хранится: подписи вариантов выбора на языке страницы сайта (поле -> оригинал -> перевод) */
+  option_labels?: Record<string, Record<string, string>>;
 }
 
 const KEY = "^[a-z][a-z0-9_]{0,39}$";

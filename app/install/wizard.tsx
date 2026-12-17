@@ -340,9 +340,13 @@ function AdminStep({ busy, run, onNext }: StepProps) {
 }
 
 function SettingsStep({ busy, run, onNext }: StepProps) {
-  const [v, setV] = useState({ project_name: "", language: "ru", currency: "USD" });
-  // Валюта по стране браузера (ru-PL -> PLN), иначе по языку; владелец видит и меняет.
-  useEffect(() => setV((x) => ({ ...x, currency: guessCurrency(navigator.language) })), []);
+  const [v, setV] = useState({ project_name: "", language: adminLang() as string, currency: "USD" });
+  // Язык сайта - язык браузера, если он есть в списке (иначе язык установщика); валюта по стране
+  // браузера (ru-PL -> PLN), иначе по языку. Владелец видит и меняет.
+  useEffect(() => {
+    const base = navigator.language.split("-")[0].toLowerCase();
+    setV((x) => ({ ...x, language: LANGUAGE_CODES.includes(base) ? base : x.language, currency: guessCurrency(navigator.language) }));
+  }, []);
   return (
     <form
       onSubmit={(e) => {

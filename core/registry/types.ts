@@ -100,7 +100,10 @@ export interface MenuItem {
 
 export interface SiteInfo {
   name: string;
+  /** Язык этой страницы (основной или /en/...) */
   language: string;
+  /** Языки сайта для переключателя: эта же страница на каждом языке. Один язык - пусто. */
+  languages?: { code: string; name: string; href: string; current: boolean }[];
 }
 
 /**

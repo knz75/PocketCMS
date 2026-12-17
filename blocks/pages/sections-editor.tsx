@@ -387,4 +387,6 @@ export function sectionCaption(s: Section): { icon: string; label: string; title
   return { icon: d?.icon ?? "□", label: d?.label ?? s.type, title: s.title || s.items?.[0]?.title || s.text?.slice(0, 50) || "" };
 }
 
-export { newSection };
+/** Новая секция с текстом-примером на языке админки. */
+const newSectionIn = (type: SectionType) => newSection(type, (s) => __(s));
+export { newSectionIn as newSection };

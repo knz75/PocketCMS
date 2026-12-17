@@ -31,9 +31,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const withWindow = (b: (typeof on)[number]) => b.manifest.ui !== "none" && !b.manifest.stub;
   const item = (b: (typeof on)[number], title?: string) => ({ href: `/admin?b=${b.id}`, title: title ?? __(b.title), key: b.id });
 
+  // Переводы - когда у сайта есть другие языки (Настройки сайта) и есть что править.
+  const multi = (settings.languages ?? []).some((l) => l !== settings.language) && user.role !== "viewer";
   const site = [
     ...on.filter((b) => b.id === "pages").map((b) => item(b, __("Страницы"))),
     ...on.filter((b) => b.manifest.theme).map((b) => item(b, __("Оформление"))),
+    ...(multi ? [{ href: "/admin/translate", title: __("Переводы"), key: "translate" }] : []),
     ...on.filter((b) => b.kind !== "declarative" && withWindow(b) && b.id !== "pages" && !b.manifest.theme).map((b) => item(b)),
   ];
   const own = on.filter((b) => b.kind === "declarative").map((b) => item(b));

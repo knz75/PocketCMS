@@ -15,6 +15,7 @@ export default function PublicForm({
   fields,
   hideTitle = false,
   t,
+  options,
 }: {
   blockId: string;
   form: SpecForm;
@@ -22,6 +23,8 @@ export default function PublicForm({
   hideTitle?: boolean;
   /** Надписи на языке сайта */
   t: FormStrings;
+  /** Подписи вариантов выбора на языке страницы: поле -> оригинал -> перевод (в заявку уходит оригинал) */
+  options?: Record<string, Record<string, string>>;
 }) {
   const [v, setV] = useState<Record<string, string | boolean>>({});
   const [consent, setConsent] = useState(false);
@@ -122,7 +125,9 @@ export default function PublicForm({
             <select value={str} onChange={(e) => set(e.target.value)}>
               <option value="">—</option>
               {f.options!.map((o) => (
-                <option key={o}>{o}</option>
+                <option key={o} value={o}>
+                  {options?.[f.key]?.[o] ?? o}
+                </option>
               ))}
             </select>
           );

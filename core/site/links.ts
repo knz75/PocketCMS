@@ -3,6 +3,7 @@ import { cache } from "react";
 import { getSettings } from "@/core/db/settings";
 import { sectionDef } from "@/core/sections";
 import { cleanContacts, contactDef, contactHref, type SiteContacts } from "./contacts";
+import { localHref } from "./lang";
 
 /**
  * Куда ведут кнопки сайта. Цели кнопок хранятся не готовыми адресами, а смыслом:
@@ -22,7 +23,11 @@ export const siteCtx = cache((): Ctx => ({ exists: null, themeDraft: null }));
 /** Контакты сайта из «Настроек сайта». */
 export const siteContacts = cache(async (): Promise<SiteContacts> => {
   const s = (await getSettings().catch(() => ({}))) as { contacts?: unknown };
-  return cleanContacts(s.contacts).contacts;
+  const c = cleanContacts(s.contacts).contacts;
+  // Адрес и часы работы - на языке страницы (/en/...), если переведены.
+  const { trSite } = await import("../translate");
+  const tr = await trSite({ address: c.address ?? "", hours: c.hours ?? "" });
+  return { ...c, address: tr.address || c.address, hours: tr.hours || c.hours };
 });
 
 const pathOk = cache(async (path: string): Promise<boolean> => {
@@ -53,7 +58,7 @@ export async function resolveLink(target: string | undefined, anchors: Set<strin
   }
   if (t.startsWith("/")) {
     const path = t.split(/[?#]/)[0];
-    return (await pathOk(path)) ? { href: t, external: false } : { broken: `Страницы ${path} нет на сайте` };
+    return (await pathOk(path)) ? { href: localHref(t), external: false } : { broken: `Страницы ${path} нет на сайте` };
   }
   return { href: t, external: /^https?:/.test(t) };
 }

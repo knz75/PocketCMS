@@ -1,4 +1,4 @@
-import { siteLang } from "@/core/site/lang";
+import { localHref, siteLang } from "@/core/site/lang";
 import { formatPrice } from "@/core/site/money";
 import { sql } from "@/core/db/pg";
 import { mediaUrls } from "@/core/media";
@@ -36,7 +36,7 @@ export default async function Catalog() {
       ) : (
         <div className="site-grid">
           {products.map((p) => (
-            <a key={p.id} className="site-card" href={`/catalog/${p.id}`}>
+            <a key={p.id} className="site-card" href={localHref(`/catalog/${p.id}`)}>
               {p.image_id && img[p.image_id] ? <img className="site-card-img" src={img[p.image_id]} alt="" loading="lazy" /> : <div className="site-card-noimg" />}
               <div className="site-card-body">
                 <h3>{p.name}</h3>

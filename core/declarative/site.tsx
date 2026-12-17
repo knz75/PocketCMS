@@ -1,4 +1,5 @@
-import { siteLang, type SiteLang } from "@/core/site/lang";
+import { localHref, siteLang, type SiteLang } from "@/core/site/lang";
+import { trRecords, trSpec } from "../translate";
 import { formatDate, formatNumber, formatWithUnit } from "@/core/site/money";
 import "server-only";
 import { getBlock } from "../registry";
@@ -16,24 +17,28 @@ import { specOf } from "./server";
  */
 async function spec(blockId: string): Promise<BlockSpec | null> {
   const b = await getBlock(blockId);
-  return b && b.status === "active" ? specOf(b) : null;
+  const s = b && b.status === "active" ? specOf(b) : null;
+  // Подписи блока на языке страницы (/en/...).
+  return s ? trSpec(s) : null;
 }
 
 type L = Pick<SiteLang, "lang" | "t">;
 
-function Value({ f, v, img, refs, full, L }: { f: SpecField; v: RecordData[string]; img: Record<string, string>; refs: Record<string, RefInfo>; full?: boolean; L: L }) {
+function Value({ f, v, img, refs, full, L, opt }: { f: SpecField; v: RecordData[string]; img: Record<string, string>; refs: Record<string, RefInfo>; full?: boolean; L: L; opt?: Record<string, string> }) {
   if (v === null || v === undefined || v === "") return null;
   switch (f.type) {
     case "ref": {
       const r = refs[String(v)];
       if (!r) return null;
-      return r.href ? <a href={r.href}>{r.title}</a> : <>{r.title}</>;
+      return r.href ? <a href={localHref(r.href)}>{r.title}</a> : <>{r.title}</>;
     }
     case "number":
       // Разряды - только у величин с единицей (цены, площади); год или номер выводятся как есть.
       return <>{f.suffix ? formatWithUnit(Number(v), f.suffix, L.lang) : String(v)}</>;
     case "checkbox":
       return <>{v ? L.t.yes : L.t.no}</>;
+    case "select":
+      return <>{opt?.[String(v)] ?? String(v)}</>;
     case "date":
       return <>{formatDate(String(v), L.lang)}</>;
     case "url":
@@ -97,10 +102,10 @@ export async function DeclCards({ blockId, limit = 200, empty = true, title }: {
   const s = await spec(blockId);
   const L = await siteLang();
   if (!s) return null;
-  const rows = await listRecords(s, { publishedOnly: true, limit });
+  const rows = await trRecords(s, await listRecords(s, { publishedOnly: true, limit }));
   const img = await mediaMap(s, rows.map((r) => r.data));
   const refs = await resolveRefs(s, rows.map((r) => r.data));
-  const href = (slug: string) => (s.site?.detail ? `/${s.site.path}/${slug}` : undefined);
+  const href = (slug: string) => (s.site?.detail ? localHref(`/${s.site.path}/${slug}`) : undefined);
   const cardFields = (s.site?.card ?? []).map((k) => s.fields.find((f) => f.key === k)!).filter((f) => f && f.public !== false);
   // Секция страницы без записей не показывается вовсе (и её заголовок тоже).
   if (!rows.length && !empty) return null;
@@ -130,7 +135,7 @@ export async function DeclCards({ blockId, limit = 200, empty = true, title }: {
                       ) : null
                     ) : r.data[f.key] == null || r.data[f.key] === "" ? null : (
                       <div key={f.key} className={f.type === "number" && f.suffix ? "site-price" : "site-muted"}>
-                        <Value f={f} v={r.data[f.key]} img={img} refs={refs} L={L} />
+                        <Value f={f} v={r.data[f.key]} img={img} refs={refs} L={L} opt={s.option_labels?.[f.key]} />
                       </div>
                     )
                   )}
@@ -148,8 +153,9 @@ export async function DeclItem({ blockId, id }: { blockId: string; id: string })
   const s = await spec(blockId);
   const L = await siteLang();
   if (!s?.site) return null;
-  const r = await getRecord(s, id);
-  if (!r || r.status !== "published") return null;
+  const r0 = await getRecord(s, id);
+  if (!r0 || r0.status !== "published") return null;
+  const [r] = await trRecords(s, [r0]);
   const img = await mediaMap(s, [r.data]);
   const refs = await resolveRefs(s, [r.data]);
   const totals = (await computeTotals(s, r.id)).filter((t) => t.public && t.value !== null);
@@ -159,7 +165,7 @@ export async function DeclItem({ blockId, id }: { blockId: string; id: string })
   const short = rest.filter((f) => !long.includes(f));
   return (
     <>
-      <a className="site-back" href={`/${s.site.path}`}>
+      <a className="site-back" href={localHref(`/${s.site.path}`)}>
         ← {s.site.title}
       </a>
       <div className={main ? "site-product" : ""}>
@@ -186,7 +192,7 @@ export async function DeclItem({ blockId, id }: { blockId: string; id: string })
                   <div key={f.key} style={{ display: "contents" }}>
                     <dt>{f.label}</dt>
                     <dd>
-                      <Value f={f} v={r.data[f.key]} img={img} refs={refs} L={L} />
+                      <Value f={f} v={r.data[f.key]} img={img} refs={refs} L={L} opt={s.option_labels?.[f.key]} />
                     </dd>
                   </div>
                 )
@@ -219,7 +225,7 @@ export async function DeclForm({ blockId, hideTitle = false }: { blockId: string
   const fields = s.form.fields.map((k) => s.fields.find((f) => f.key === k)).filter((f): f is SpecField => !!f);
   const { t } = await siteLang();
   const ft = { form_send: t.form_send, form_sending: t.form_sending, form_thanks: t.form_thanks, form_failed: t.form_failed, form_offline: t.form_offline, form_to_pay: t.form_to_pay };
-  return <PublicForm blockId={s.id} form={s.form} fields={fields} hideTitle={hideTitle} t={ft} />;
+  return <PublicForm blockId={s.id} form={s.form} fields={fields} hideTitle={hideTitle} t={ft} options={s.option_labels} />;
 }
 
 /** Отдельная страница формы (form.path). */

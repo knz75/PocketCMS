@@ -1,4 +1,4 @@
-import { siteLang } from "@/core/site/lang";
+import { localHref, siteLang } from "@/core/site/lang";
 import { contactAction } from "@/core/site/i18n";
 import type { ThemeLayoutProps } from "@/core/registry/types";
 import { mediaUrl1 } from "@/core/media";
@@ -35,9 +35,11 @@ export default async function ThemeLayout({ site: siteIn, menu, currentPath, con
   const vars = Object.entries(themeVars(t))
     .map(([k, v]) => `${k}:${v}`)
     .join(";");
-  const isCur = (href: string) => (href === "/" ? currentPath === "/" : currentPath === href || currentPath.startsWith(href + "/"));
+  // Главная - «/» или «/en» на другом языке: текущая, только если открыта она сама.
+  const root = localHref("/");
+  const isCur = (href: string) => (href === root ? currentPath === root : currentPath === href || currentPath.startsWith(href + "/"));
   const brand = (
-    <a className="th-brand" href="/">
+    <a className="th-brand" href={root}>
       {logo && <img src={logo} alt="" />}
       <span>{site.name}</span>
     </a>
@@ -64,6 +66,15 @@ export default async function ThemeLayout({ site: siteIn, menu, currentPath, con
                 ))}
               </nav>
             </>
+          )}
+          {site.languages && (
+            <nav className="th-langs" aria-label="Language">
+              {site.languages.map((l) => (
+                <a key={l.code} href={l.href} hrefLang={l.code} lang={l.code} title={l.name} className={l.current ? "cur" : ""} aria-current={l.current ? "true" : undefined}>
+                  {l.code.toUpperCase()}
+                </a>
+              ))}
+            </nav>
           )}
           {head && (
             <a className="th-cta" href={head.href} {...(head.ext ? { target: "_blank", rel: "noopener" } : {})}>

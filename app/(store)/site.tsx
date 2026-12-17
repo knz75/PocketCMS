@@ -1,4 +1,7 @@
-import { siteLang } from "@/core/site/lang";
+import { hrefIn, localHref, siteLang, splitLang } from "@/core/site/lang";
+import { nativeName } from "@/core/site/i18n";
+import { trSite } from "@/core/translate";
+import { headers } from "next/headers";
 import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
@@ -42,24 +45,44 @@ export async function buildMenu(blocks: BlockRow[]): Promise<MenuItem[]> {
 
 const keyOf = (path: string[] | undefined) => (path ?? []).map((p) => decodeURIComponent(p)).join("/");
 
-export async function siteMetadata(path: string[] | undefined): Promise<Metadata> {
+/** Название и описание сайта на языке страницы. */
+async function siteTexts() {
+  const [settings, L] = await Promise.all([getSettings(), siteLang()]);
+  const tr = await trSite({ project_name: settings.project_name ?? "", tagline: settings.tagline ?? "" });
+  return { name: tr.project_name || L.t.site, tagline: tr.tagline ?? "" };
+}
+
+export async function siteMetadata(pathIn: string[] | undefined): Promise<Metadata> {
   if (!(await isInstalled().catch(() => false))) return {};
-  const [settings, found] = await Promise.all([getSettings(), resolve(keyOf(path))]);
-  const site = settings.project_name ?? (await siteLang()).t.site;
+  const path = await splitLang(pathIn);
+  const key = keyOf(path);
+  const [texts, found, L] = await Promise.all([siteTexts(), resolve(key), siteLang()]);
+  const site = texts.name;
   const title = found ? found.match.title : site;
-  return { title: title === site ? site : `${title} — ${site}`, ...(settings.tagline ? { description: settings.tagline } : {}) };
+  // Та же страница на других языках - для поисковиков (hreflang). Адрес полный: так требует Google.
+  let alternates: Metadata["alternates"];
+  if (L.extra.length) {
+    const h = await headers();
+    const host = h.get("x-forwarded-host") ?? h.get("host");
+    const origin = host ? `${(h.get("x-forwarded-proto") ?? "http").split(",")[0]}://${host.split(",")[0]}` : "";
+    const url = (code: string) => origin + hrefIn(code, L.main, key.split("/").map(encodeURIComponent).join("/"));
+    alternates = { canonical: url(L.lang), languages: { ...Object.fromEntries([L.main, ...L.extra].map((c) => [c, url(c)])), "x-default": url(L.main) } };
+  }
+  return { title: title === site ? site : `${title} — ${site}`, ...(texts.tagline ? { description: texts.tagline } : {}), ...(alternates ? { alternates } : {}) };
 }
 
 /** override - готовое содержимое (страница оплаты) в рамке сайта, без поиска блока по адресу. */
-export async function renderSite(path: string[] | undefined, search: Record<string, string | string[] | undefined>, override?: React.ReactNode) {
+export async function renderSite(pathIn: string[] | undefined, search: Record<string, string | string[] | undefined>, override?: React.ReactNode) {
   if (!(await isInstalled())) redirect("/install");
+  // /en/... - страница на дополнительном языке: дальше всё (тексты, надписи, ссылки) на нём.
+  const path = await splitLang(pathIn);
   const key = keyOf(path);
   // Для кнопок страниц: какие адреса есть на сайте и черновик оформления (контакты в предпросмотре).
   const ctx = siteCtx();
   ctx.exists = async (p) => p === "/" || !!(await resolve(p.split("/").filter(Boolean).map((x) => decodeURIComponent(x)).join("/")));
   ctx.themeDraft = typeof search.theme_draft === "string" ? search.theme_draft.slice(0, 40) : null;
-  const [settings, blocks, found, afterId, L] = await Promise.all([getSettings(), active(), override ? null : resolve(key), lastEventId(), siteLang()]);
-  const siteName = settings.project_name ?? L.t.site;
+  const [texts, blocks, found, afterId, L] = await Promise.all([siteTexts(), active(), override ? null : resolve(key), lastEventId(), siteLang()]);
+  const siteName = texts.name;
 
   let content: React.ReactNode;
   if (override) {
@@ -78,7 +101,12 @@ export async function renderSite(path: string[] | undefined, search: Record<stri
     );
   }
 
-  const menu = await buildMenu(blocks);
+  // Ссылки меню - на языке страницы (/en/...).
+  const menu = (await buildMenu(blocks)).map((m) => ({ ...m, href: localHref(m.href) }));
+  const encoded = key.split("/").map(encodeURIComponent).join("/");
+  const languages = L.extra.length
+    ? [L.main, ...L.extra].map((code) => ({ code, name: nativeName(code), href: hrefIn(code, L.main, encoded), current: code === L.lang }))
+    : undefined;
   // Витрина обновляется сама, когда блоки публикуют события (товар добавили, страницу изменили...).
   const live = <LiveSlot types={[...new Set(blocks.flatMap((b) => b.manifest.publishes ?? []))]} afterId={afterId} />;
 
@@ -91,10 +119,10 @@ export async function renderSite(path: string[] | undefined, search: Record<stri
   );
   if (Layout) {
     const props: ThemeLayoutProps = {
-      site: { name: siteName, language: L.lang },
+      site: { name: siteName, language: L.lang, languages },
       menu,
-      currentPath: "/" + key,
-      config: theme!.config,
+      currentPath: localHref("/" + key),
+      config: await themeConfig(theme!.config),
       preview,
       children: (
         <>
@@ -117,6 +145,15 @@ export async function renderSite(path: string[] | undefined, search: Record<stri
       {live}
       <header>
         <h1>{siteName}</h1>
+        {languages && (
+          <nav className="plain-menu">
+            {languages.map((l) => (
+              <a key={l.code} href={l.href} hrefLang={l.code} aria-current={l.current ? "page" : undefined}>
+                {l.code.toUpperCase()}
+              </a>
+            ))}
+          </nav>
+        )}
         <nav className="plain-menu">
           {menu.map((m) => (
             <a key={m.href} href={m.href}>
@@ -128,4 +165,11 @@ export async function renderSite(path: string[] | undefined, search: Record<stri
       {content}
     </main>
   );
+}
+
+/** Объявление и подвал темы - на языке страницы. */
+async function themeConfig(config: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  const tr = await trSite({ announcement: str(config.announcement), footer: str(config.footer) });
+  return tr.announcement === str(config.announcement) && tr.footer === str(config.footer) ? config : { ...config, announcement: tr.announcement, footer: tr.footer };
 }

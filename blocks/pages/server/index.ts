@@ -3,6 +3,8 @@ import { publish } from "@/core/bus";
 import type { ApplyResult, BlockServer, FieldError } from "@/core/registry/types";
 import { cleanSections, type Section } from "@/core/sections";
 import { putPreview } from "@/core/preview";
+import { loadTr } from "@/core/translate";
+import { siteLang } from "@/core/site/lang";
 
 export type { Section };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -147,14 +149,24 @@ const server: BlockServer = {
       ? await sql()`select id, title from pages where slug = ${path[0]} and status = 'published'`
       : await sql()`select id, title from pages where is_home and status = 'published'`;
     if (!rows[0]) return null;
-    return { title: rows[0].title as string, component: "page", props: { id: rows[0].id } };
+    const title = (await titlesIn([rows[0].id as string]))[rows[0].id as string] ?? (rows[0].title as string);
+    return { title, component: "page", props: { id: rows[0].id } };
   },
 
   async menu() {
     const rows = await sql()`
-      select title, slug, is_home, sort from pages
+      select id::text, title, slug, is_home, sort from pages
       where status = 'published' and in_menu order by is_home desc, sort, title`;
-    return rows.map((r) => ({ title: r.title as string, href: r.is_home ? "/" : `/${r.slug}`, order: r.is_home ? 0 : 10 + Number(r.sort) / 1000 }));
+    const tr = await titlesIn(rows.map((r) => r.id as string));
+    return rows.map((r) => ({ title: tr[r.id as string] ?? (r.title as string), href: r.is_home ? "/" : `/${r.slug}`, order: r.is_home ? 0 : 10 + Number(r.sort) / 1000 }));
   },
 };
 export default server;
+
+/** Заголовки страниц на языке страницы сайта (/en/...): id -> перевод. На основном языке - пусто. */
+async function titlesIn(ids: string[]): Promise<Record<string, string>> {
+  const L = await siteLang();
+  if (L.lang === L.main) return {};
+  const all = await loadTr("page", ids, L.lang);
+  return Object.fromEntries([...all].filter(([, d]) => d.title?.t).map(([id, d]) => [id, d.title.t]));
+}
