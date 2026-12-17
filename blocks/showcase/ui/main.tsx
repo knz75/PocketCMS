@@ -2,6 +2,7 @@ import { localHref, siteLang } from "@/core/site/lang";
 import { formatPrice } from "@/core/site/money";
 import { sql } from "@/core/db/pg";
 import { mediaUrls } from "@/core/media";
+import { trProducts } from "@/core/translate";
 
 interface Product {
   id: string;
@@ -26,6 +27,7 @@ export default async function Catalog() {
   } catch {
     return <p className="site-muted">{t.catalog_off}</p>;
   }
+  products = await trProducts(products);
   const img = await mediaUrls(products.map((p) => p.image_id));
 
   return (

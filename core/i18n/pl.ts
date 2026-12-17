@@ -1621,4 +1621,9 @@ export const PL: Record<string, string> = {
   "Название, описание, контакты": "Nazwa, opis, kontakty",
   "Подписи на сайте": "Napisy na stronie",
   "Контакт": "Kontakt",
+  "Характеристика": "Cecha",
+  "нет картинки": "brak obrazka",
+  "Компьютер": "Komputer",
+  "обновляю…": "odświeżam…",
+  "Предпросмотр": "Podgląd",
 };

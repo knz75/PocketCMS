@@ -10,7 +10,7 @@ import { structured } from "../llm";
 import { cleanContacts } from "../site/contacts";
 import { hrefIn, languagesOf, siteLang } from "../site/lang";
 import type { Section } from "../sections";
-import { applyTexts, blockTexts, getAt, pageTexts, recordTexts, siteTexts, trStatus, type SiteTextSource, type TrData, type TrKind, type TrText } from "./texts";
+import { applyTexts, blockTexts, getAt, pageTexts, productTexts, recordTexts, siteTexts, trStatus, type SiteTextSource, type TrData, type TrKind, type TrText } from "./texts";
 
 /**
  * Переводы сайта на дополнительные языки. Оригинал пишется в админке как обычно (на основном языке),
@@ -73,6 +73,14 @@ export async function trRecords<R extends { id: string; data: Record<string, unk
   });
 }
 
+/** Товары каталога на языке страницы. */
+export async function trProducts<P extends { id: string; name?: string | null; description?: string | null; attributes?: { key: string; value: string }[] | null }>(rows: P[]): Promise<P[]> {
+  const lang = await foreign();
+  if (!lang || !rows.length) return rows;
+  const all = await loadTr("product", rows.map((r) => r.id), lang);
+  return rows.map((r) => applyTexts(r, productTexts(r), all.get(r.id)));
+}
+
 /** Тексты сайта (название, описание, контакты, объявление, подвал) на языке страницы. */
 export const trSite = cache(async (src: SiteTextSource): Promise<SiteTextSource> => {
   const lang = await foreign();
@@ -128,6 +136,11 @@ export async function trSource(kind: TrKind, ref: string): Promise<TrSource | nu
     return { kind, ref, title: spec.title, block: spec.id, texts: blockTexts(spec), path: spec.site ? `/${spec.site.path}` : spec.form?.path ? `/${spec.form.path}` : null };
   }
   if (!/^[0-9a-f-]{36}$/i.test(ref)) return null;
+  if (kind === "product") {
+    const [p] = await sql()`select name, description, attributes from products where id = ${ref}`;
+    if (!p) return null;
+    return { kind, ref, title: p.name as string, block: "products", texts: productTexts(p as never), path: `/catalog/${ref}` };
+  }
   const [r] = await sql()`select block_id, data, slug from block_records where id = ${ref}`;
   if (!r) return null;
   const b = await getBlock(r.block_id as string);
@@ -201,6 +214,13 @@ export async function trOverview(lang: string, u: AuthUser): Promise<TrItem[]> {
       const page = { title: p.title as string, body: p.body as string, sections: (p.sections as Section[]) ?? [] };
       push({ kind: "page", ref: p.id as string, title: page.title, block: "pages", texts: pageTexts(page), path: p.is_home ? "/" : `/${p.slug}` }, "Страницы", tr.get(p.id as string));
     }
+  }
+  // Товары - если каталог на сайте включён.
+  if (blocks.some((b) => b.id === "showcase") && blocks.some((b) => b.id === "products") && canTranslate(u, { kind: "product", block: "products" })) {
+    const rows = await sql()`select id::text, name, description, attributes from products where status = 'published' order by created_at desc limit 500`;
+    const tr = await loadTr("product", rows.map((r) => r.id as string), lang);
+    for (const r of rows)
+      push({ kind: "product", ref: r.id as string, title: r.name as string, block: "products", texts: productTexts(r as never), path: `/catalog/${r.id}` }, "Товары", tr.get(r.id as string));
   }
   for (const b of blocks) {
     const spec = specOf(b);
@@ -288,6 +308,7 @@ export async function pruneTranslations(): Promise<number> {
     delete from translations t where
       (t.kind = 'page' and not exists (select 1 from pages p where p.id::text = t.ref)) or
       (t.kind = 'record' and not exists (select 1 from block_records r where r.id::text = t.ref)) or
+      (t.kind = 'product' and not exists (select 1 from products p where p.id::text = t.ref)) or
       (t.kind = 'block' and not exists (select 1 from blocks b where b.id = t.ref))
     returning 1`;
   return rows.length;

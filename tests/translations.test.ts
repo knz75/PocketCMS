@@ -191,6 +191,23 @@ describe("переводы сайта", () => {
     expect(t.about).toBe("A new bike chain");
   });
 
+  it("товар каталога: название, описание, характеристики; на основном языке - оригинал", async () => {
+    const [p] = await sql()`insert into products (name, price, currency, description, attributes, status)
+      values ('Rower', 100, 'PLN', 'Opis', ${sql().json([{ key: "Kolor", value: "Czerwony" }] as never)}, 'published') returning id::text`;
+    session.user = owner;
+    const post = (b: unknown) => api.POST(new Request("http://x", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }));
+    const res = await post({ lang: "en", kind: "product", ref: p.id, values: { name: "Bike", "attributes.0.key": "Colour", "attributes.0.value": "Red" } });
+    expect(res.status).toBe(200);
+    expect([(await res.json()).done, 4]).toEqual([3, 4]);
+    const row = { id: p.id as string, name: "Rower", description: "Opis", attributes: [{ key: "Kolor", value: "Czerwony" }] };
+    await splitLang(["en"]);
+    expect((await T.trProducts([row]))[0]).toEqual({ id: p.id, name: "Bike", description: "Opis", attributes: [{ key: "Colour", value: "Red" }] });
+    newRequest();
+    expect((await T.trProducts([row]))[0].name).toBe("Rower");
+    await sql()`delete from products where id = ${p.id}`;
+    expect(await T.pruneTranslations()).toBe(1);
+  });
+
   it("название и контакты сайта; удалённая запись - перевод стирается при очистке", async () => {
     await setSetting("project_name", "Rowery");
     await setSetting("contacts", { values: {}, address: "Warszawa, ul. Długa 1" });

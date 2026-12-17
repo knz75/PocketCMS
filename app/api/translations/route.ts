@@ -7,7 +7,7 @@ import { fail, guardStaff, json, readJson } from "../_lib";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const KINDS: TrKind[] = ["page", "record", "block", "site"];
+const KINDS: TrKind[] = ["page", "record", "block", "site", "product"];
 
 /** Язык - один из других языков сайта (основной не переводится). */
 async function langOk(lang: string): Promise<boolean> {

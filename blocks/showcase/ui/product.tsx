@@ -1,4 +1,5 @@
-import { siteLang } from "@/core/site/lang";
+import { localHref, siteLang } from "@/core/site/lang";
+import { trProducts } from "@/core/translate";
 import { formatNumber } from "@/core/site/money";
 import { sql } from "@/core/db/pg";
 import { mediaUrl1 } from "@/core/media";
@@ -10,12 +11,15 @@ export default async function ProductPage({ id }: { id: string }) {
     select name, price, currency, description, attributes, sku, weight_kg, image_id
     from products where id = ${id} and status = 'published'`;
   if (!p) return null;
+  // Название, описание и характеристики - на языке страницы (если переведены).
+  const [tr] = await trProducts([{ id, name: p.name as string, description: p.description as string | null, attributes: p.attributes as { key: string; value: string }[] | null }]);
+  Object.assign(p, { name: tr.name, description: tr.description, attributes: tr.attributes });
   const { t, lang } = await siteLang();
   const img = await mediaUrl1(p.image_id as string | null);
   const attrs = (p.attributes as { key: string; value: string }[]) ?? [];
   return (
     <>
-      <a className="site-back" href="/catalog">
+      <a className="site-back" href={localHref("/catalog")}>
         ← {t.catalog}
       </a>
       <div className="site-product">

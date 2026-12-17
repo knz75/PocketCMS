@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { sql } from "@/core/db/pg";
 import type { BlockServer, BusEvent } from "@/core/registry/types";
 import { siteLang } from "@/core/site/lang";
+import { trProducts } from "@/core/translate";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -33,7 +34,9 @@ const server: BlockServer = {
     if (path.length === 1) return { title: (await siteLang()).t.catalog, component: "main" };
     if (path.length === 2 && UUID.test(path[1])) {
       const [p] = await sql()`select name from products where id = ${path[1]} and status = 'published'`;
-      return p ? { title: p.name as string, component: "product", props: { id: path[1] } } : null;
+      if (!p) return null;
+      const [t] = await trProducts([{ id: path[1], name: p.name as string }]);
+      return { title: t.name, component: "product", props: { id: path[1] } };
     }
     return null;
   },

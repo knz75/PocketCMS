@@ -4,7 +4,7 @@
 import { sectionDef, type Section } from "../sections";
 import type { BlockSpec } from "../declarative/spec";
 
-export type TrKind = "page" | "record" | "block" | "site";
+export type TrKind = "page" | "record" | "block" | "site" | "product";
 
 export interface TrText {
   path: string;
@@ -58,6 +58,18 @@ export function recordTexts(spec: BlockSpec, data: Record<string, unknown>): TrT
   return spec.fields
     .filter((f) => ["text", "textarea", "richtext"].includes(f.type) && f.public !== false && has(data[f.key]))
     .map((f) => ({ path: f.key, label: [f.label], value: data[f.key] as string, long: f.type !== "text" }));
+}
+
+/** Товар каталога: название, описание, характеристики (название и значение). Цена, артикул, вес - общие. */
+export function productTexts(p: { name?: string | null; description?: string | null; attributes?: { key: string; value: string }[] | null }): TrText[] {
+  const out: TrText[] = [];
+  if (has(p.name)) out.push({ path: "name", label: ["Название"], value: p.name });
+  if (has(p.description)) out.push({ path: "description", label: ["Описание"], value: p.description, long: true });
+  (p.attributes ?? []).forEach((a, i) => {
+    if (has(a?.key)) out.push({ path: `attributes.${i}.key`, label: ["Характеристика", String(i + 1)], value: a.key });
+    if (has(a?.value)) out.push({ path: `attributes.${i}.value`, label: ["Характеристика", a.key || String(i + 1), "Значение"], value: a.value });
+  });
+  return out;
 }
 
 /** Подписи блока на сайте: заголовок раздела, пункт меню, форма, названия полей, варианты выбора, статусы. */

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { __ } from "@/core/i18n/admin";
 
 /**
  * Живой предпросмотр сайта в админке (оформление, страница).
@@ -58,13 +59,13 @@ export default function LivePreview({
       <div className="lp-bar">
         <div className="seg">
           <button type="button" className={device === "desktop" ? "on" : ""} onClick={() => setDevice("desktop")}>
-            Компьютер
+            {__("Компьютер")}
           </button>
           <button type="button" className={device === "mobile" ? "on" : ""} onClick={() => setDevice("mobile")}>
-            Телефон
+            {__("Телефон")}
           </button>
         </div>
-        {loading && <span className="muted small">обновляю…</span>}
+        {loading && <span className="muted small">{__("обновляю…")}</span>}
         <span className="spacer" />
         {toolbar}
       </div>
@@ -73,7 +74,7 @@ export default function LivePreview({
           <iframe
             ref={frame}
             src={url}
-            title="Предпросмотр"
+            title={__("Предпросмотр")}
             style={{ width: W, height: H, transform: `scale(${k})`, left: device === "mobile" ? (size.w - W * k) / 2 : 0 }}
             onLoad={() => {
               setLoading(false);

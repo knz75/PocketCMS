@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { __ } from "@/core/i18n/admin";
 
 /**
  * Поле "картинка" для форм админки (общий элемент ядра: тема, страницы, товары).
@@ -46,7 +47,7 @@ export default function ImageField({
       fd.append("file", f);
       const res = await fetch("/api/media", { method: "POST", body: fd });
       const r = await res.json();
-      if (!res.ok) throw new Error(r.error ?? "Не удалось загрузить");
+      if (!res.ok) throw new Error(r.error ?? __("Не удалось загрузить"));
       setUrl(r.url);
       onChange(r.id);
     } catch (e) {
@@ -61,14 +62,14 @@ export default function ImageField({
     <div className="field image-field">
       <span>{label}</span>
       <div className="image-box">
-        {url ? <img src={url} alt="" /> : <div className="image-empty">нет картинки</div>}
+        {url ? <img src={url} alt="" /> : <div className="image-empty">{__("нет картинки")}</div>}
         <div className="image-actions">
           <button type="button" className="btn sm" disabled={busy} onClick={() => input.current?.click()}>
-            {busy ? "Загружаю…" : url ? "Заменить" : "Загрузить"}
+            {busy ? __("Загружаю…") : url ? __("Заменить") : __("Загрузить")}
           </button>
           {url && (
             <button type="button" className="btn sm" disabled={busy} onClick={() => (onChange(null), setUrl(null))}>
-              Убрать
+              {__("Убрать")}
             </button>
           )}
           {hint && <small className="muted">{hint}</small>}
