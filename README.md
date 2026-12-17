@@ -91,6 +91,8 @@ counts tokens and stops at a monthly limit you set.
 - `core/capabilities.ts` lists what the CMS can and cannot do. The AI reads it, so it does not promise
   features that are not there.
 - 283 tests (`npm test`), each test file on its own in-memory PostgreSQL.
+- Changing it with an AI assistant? [`AGENTS.md`](AGENTS.md) tells it what the core owns and how to extend
+  it instead of rewriting (Cursor, Copilot and Codex read it; Claude Code gets it via `CLAUDE.md`).
 
 A note on the source: admin strings are written in Russian inside `__("…")`, like WordPress gettext,
 with English and Polish dictionaries in `core/i18n`. Code comments are in Russian too.
