@@ -2,6 +2,9 @@
 
 Short list of what each version added. Details (in Russian): [docs/manual.ru.md](docs/manual.ru.md).
 
+- **1.17.3** - If the visitor's browser language exists on the site, a small banner offers it ("This page is
+  available in English → Switch"), written in that language. No forced redirect, as Google recommends;
+  the choice is remembered.
 - **1.17.2** - Uploads show what is happening: file name, size, a progress bar with percent, then what the server
   is doing ("Checking the backup…"). Restoring a backup no longer looks frozen.
 - **1.17.1** - The demo copy has a view-only account (safe to publish) and an owner account; view-only users

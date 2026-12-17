@@ -67,6 +67,10 @@ export const RU = {
   pay_retry: "Не получилось, попробуйте ещё раз",
   copy: "копировать",
   copied: "скопировано",
+  /** плашка «есть версия на языке браузера» - на том языке, который предлагаем (о самом себе) */
+  lang_offer: "Эта страница есть на русском",
+  lang_go: "Перейти",
+  close: "Закрыть",
 };
 
 export type SiteKey = keyof typeof RU;
@@ -136,6 +140,9 @@ const EN: SiteStrings = {
   pay_retry: "Something went wrong, please try again",
   copy: "copy",
   copied: "copied",
+  lang_offer: "This page is available in English",
+  lang_go: "Switch",
+  close: "Close",
 };
 
 const UK: SiteStrings = {
@@ -201,6 +208,9 @@ const UK: SiteStrings = {
   pay_retry: "Не вдалося, спробуйте ще раз",
   copy: "копіювати",
   copied: "скопійовано",
+  lang_offer: "Ця сторінка є українською",
+  lang_go: "Перейти",
+  close: "Закрити",
 };
 
 const PL: SiteStrings = {
@@ -266,6 +276,9 @@ const PL: SiteStrings = {
   pay_retry: "Nie udało się, spróbuj ponownie",
   copy: "kopiuj",
   copied: "skopiowano",
+  lang_offer: "Ta strona jest dostępna po polsku",
+  lang_go: "Przejdź",
+  close: "Zamknij",
 };
 
 const DE: SiteStrings = {
@@ -331,6 +344,9 @@ const DE: SiteStrings = {
   pay_retry: "Das hat nicht geklappt, bitte versuchen Sie es erneut",
   copy: "kopieren",
   copied: "kopiert",
+  lang_offer: "Diese Seite gibt es auch auf Deutsch",
+  lang_go: "Wechseln",
+  close: "Schließen",
 };
 
 const ES: SiteStrings = {
@@ -396,6 +412,9 @@ const ES: SiteStrings = {
   pay_retry: "No ha funcionado, inténtalo de nuevo",
   copy: "copiar",
   copied: "copiado",
+  lang_offer: "Esta página está disponible en español",
+  lang_go: "Cambiar",
+  close: "Cerrar",
 };
 
 const FR: SiteStrings = {
@@ -461,6 +480,9 @@ const FR: SiteStrings = {
   pay_retry: "Cela n’a pas fonctionné, veuillez réessayer",
   copy: "copier",
   copied: "copié",
+  lang_offer: "Cette page existe en français",
+  lang_go: "Changer",
+  close: "Fermer",
 };
 
 const IT: SiteStrings = {
@@ -526,6 +548,9 @@ const IT: SiteStrings = {
   pay_retry: "Non è riuscito, riprova",
   copy: "copia",
   copied: "copiato",
+  lang_offer: "Questa pagina è disponibile in italiano",
+  lang_go: "Passa",
+  close: "Chiudi",
 };
 
 const PT: SiteStrings = {
@@ -591,6 +616,9 @@ const PT: SiteStrings = {
   pay_retry: "Não deu certo, tente novamente",
   copy: "copiar",
   copied: "copiado",
+  lang_offer: "Esta página está disponível em português",
+  lang_go: "Mudar",
+  close: "Fechar",
 };
 
 const TR: SiteStrings = {
@@ -656,6 +684,9 @@ const TR: SiteStrings = {
   pay_retry: "Olmadı, lütfen tekrar deneyin",
   copy: "kopyala",
   copied: "kopyalandı",
+  lang_offer: "Bu sayfa Türkçe olarak da var",
+  lang_go: "Geç",
+  close: "Kapat",
 };
 
 const NL: SiteStrings = {
@@ -721,6 +752,9 @@ const NL: SiteStrings = {
   pay_retry: "Dat lukte niet, probeer het opnieuw",
   copy: "kopiëren",
   copied: "gekopieerd",
+  lang_offer: "Deze pagina is ook in het Nederlands",
+  lang_go: "Wisselen",
+  close: "Sluiten",
 };
 
 const AR: SiteStrings = {
@@ -786,6 +820,9 @@ const AR: SiteStrings = {
   pay_retry: "لم ينجح ذلك، حاول مرة أخرى",
   copy: "نسخ",
   copied: "تم النسخ",
+  lang_offer: "هذه الصفحة متوفرة باللغة العربية",
+  lang_go: "انتقال",
+  close: "إغلاق",
 };
 
 const ZH: SiteStrings = {
@@ -851,6 +888,9 @@ const ZH: SiteStrings = {
   pay_retry: "操作失败，请重试",
   copy: "复制",
   copied: "已复制",
+  lang_offer: "此页面有中文版",
+  lang_go: "切换",
+  close: "关闭",
 };
 
 const JA: SiteStrings = {
@@ -916,6 +956,9 @@ const JA: SiteStrings = {
   pay_retry: "うまくいきませんでした。もう一度お試しください",
   copy: "コピー",
   copied: "コピーしました",
+  lang_offer: "このページは日本語でもご覧いただけます",
+  lang_go: "切り替える",
+  close: "閉じる",
 };
 
 /** Готовые переводы. Остальные языки - через ИИ или вручную. */

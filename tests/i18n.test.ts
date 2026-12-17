@@ -84,3 +84,19 @@ describe("число с единицей поля на сайте", () => {
     expect(formatWithUnit(3, "pcs", "en")).toBe("3 pcs");
   });
 });
+
+describe("плашка «есть версия на языке браузера»", async () => {
+  const { pickOffer } = await import("@/app/(store)/lang-offer");
+  const offers = [{ code: "pl" }, { code: "ru" }];
+  it("предлагает первый язык браузера, который есть на сайте и стоит выше языка страницы", () => {
+    expect(pickOffer(["ru-RU", "en"], "en", offers)?.code).toBe("ru");
+    expect(pickOffer(["de", "pl", "ru"], "en", offers)?.code).toBe("pl");
+    expect(pickOffer(["en-US", "ru"], "en", offers)).toBeNull(); // английский человеку подходит
+    expect(pickOffer(["de", "fr"], "en", offers)).toBeNull(); // таких языков на сайте нет
+    expect(pickOffer(["en", "ru"], "ru", [{ code: "en" }, { code: "pl" }])?.code).toBe("en");
+  });
+  it("текст есть на всех готовых языках", () => {
+    for (const [code, t] of Object.entries(BUILTIN)) for (const k of ["lang_offer", "lang_go", "close"] as const) expect(t[k], `${code}.${k}`).toBeTruthy();
+    expect(siteStrings("ru").lang_offer).toBe("Эта страница есть на русском");
+  });
+});

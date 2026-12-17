@@ -1,5 +1,5 @@
 import { hrefIn, localHref, siteLang, splitLang } from "@/core/site/lang";
-import { nativeName } from "@/core/site/i18n";
+import { BUILTIN, dirOf, nativeName, siteStrings } from "@/core/site/i18n";
 import { trSite } from "@/core/translate";
 import { headers } from "next/headers";
 import "server-only";
@@ -12,6 +12,7 @@ import { lastEventId } from "@/core/bus";
 import type { BlockRow, MenuItem, RouteMatch, ThemeLayoutProps } from "@/core/registry/types";
 import { serverFor, uiFor } from "@/app/_blocks";
 import LiveSlot from "./live";
+import LangOffer, { type LangOfferItem } from "./lang-offer";
 import { siteCtx } from "@/core/site/links";
 
 /**
@@ -107,6 +108,20 @@ export async function renderSite(pathIn: string[] | undefined, search: Record<st
   const languages = L.extra.length
     ? [L.main, ...L.extra].map((code) => ({ code, name: nativeName(code), href: hrefIn(code, L.main, encoded), current: code === L.lang }))
     : undefined;
+  // Плашка «есть версия на языке браузера»: текст каждого предложения - на его же языке.
+  let offer: React.ReactNode = null;
+  if (languages) {
+    const custom = ((await getSettings().catch(() => ({}))) as { site_strings?: Record<string, Record<string, string>> }).site_strings ?? {};
+    const offers: LangOfferItem[] = languages
+      .filter((l) => !l.current)
+      .map((l) => {
+        const t = siteStrings(l.code, custom[l.code]);
+        // Для языка без готового перевода фраза «есть на …» собирается с его названием - перевод с английского сказал бы «на английском».
+        const text = BUILTIN[l.code] ? t.lang_offer : `${nativeName(l.code) || l.code.toUpperCase()} ›`;
+        return { code: l.code, href: l.href, text, go: t.lang_go, close: t.close, dir: dirOf(l.code) };
+      });
+    offer = <LangOffer current={L.lang} offers={offers} />;
+  }
   // Витрина обновляется сама, когда блоки публикуют события (товар добавили, страницу изменили...).
   const live = <LiveSlot types={[...new Set(blocks.flatMap((b) => b.manifest.publishes ?? []))]} afterId={afterId} />;
 
@@ -135,6 +150,7 @@ export async function renderSite(pathIn: string[] | undefined, search: Record<st
     return (
       <div lang={L.lang} dir={L.dir} className="site-root">
         {await Layout(props as unknown as Record<string, unknown>)}
+        {offer}
       </div>
     );
   }
@@ -163,6 +179,7 @@ export async function renderSite(pathIn: string[] | undefined, search: Record<st
         </nav>
       </header>
       {content}
+      {offer}
     </main>
   );
 }
