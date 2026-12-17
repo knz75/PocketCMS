@@ -2,6 +2,8 @@
 
 Short list of what each version added. Details (in Russian): [docs/manual.ru.md](docs/manual.ru.md).
 
+- **1.17.4** - Card grids pick 3 or 4 columns so the last row is as full as possible (6 cards: 3 + 3, not 4 + 2).
+  Demo: a Galatrial championship page (teams, sponsor poster, rules, entry form with statuses).
 - **1.17.3** - If the visitor's browser language exists on the site, a small banner offers it ("This page is
   available in English → Switch"), written in that language. No forced redirect, as Google recommends;
   the choice is remembered.

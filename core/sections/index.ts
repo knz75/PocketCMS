@@ -311,6 +311,15 @@ export const sectionDef = (t: unknown) => SECTION_TYPES.find((d) => d.type === t
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Куда ведёт кнопка: страница, секция этой страницы (#form), контакт сайта (contact:whatsapp) или своя ссылка. */
+/** Сколько колонок у сетки карточек: последний ряд как можно полнее (6 - по 3, а не 4 + 2). */
+export function gridCols(n: number, max = 4): number {
+  if (n <= max) return Math.max(n, 1);
+  if (max < 4) return max;
+  if (n % 4 === 0) return 4;
+  if (n % 3 === 0) return 3;
+  return n % 4 >= n % 3 ? 4 : 3;
+}
+
 export const HREF = /^(\/[a-z0-9\-_/#?=&.]*|#[a-z]{2,20}|contact:[a-z]{1,20}|https?:\/\/[^\s<>"']+|tel:\+?[\d\s()-]+|mailto:[^\s@<>"']+@[^\s@<>"']+)$/i;
 const MAX = 30;
 

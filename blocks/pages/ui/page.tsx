@@ -4,7 +4,7 @@ import { contactAction, contactLabel, type SiteStrings } from "@/core/site/i18n"
 import { sql } from "@/core/db/pg";
 import { mediaUrls } from "@/core/media";
 import { DeclCards, DeclForm } from "@/core/declarative/site";
-import { sectionDef, type Section, type SectionItem } from "@/core/sections";
+import { gridCols, sectionDef, type Section, type SectionItem } from "@/core/sections";
 import { RichText } from "../text";
 import { resolveLink, siteContacts } from "@/core/site/links";
 import { CONTACT_ICON, contactText, filledContacts } from "@/core/site/contacts";
@@ -233,7 +233,7 @@ async function SectionView({ s, img, first, attrs, ctx }: { s: Section; img: Img
       return wrap(
         <>
           <Head s={s} center />
-          <div className={`sec-cols n${Math.min(items.length, 4)}`}>
+          <div className={`sec-cols n${gridCols(items.length)}`}>
             {items.map((it, j) => (
               <div key={j} className="feat">
                 {variant === "steps" && <div className="feat-n">{String(j + 1).padStart(2, "0")}</div>}
@@ -388,7 +388,7 @@ async function SectionView({ s, img, first, attrs, ctx }: { s: Section; img: Img
       const empty = !rows.length && !chats.length && !socials.length;
       const list = (
         <div className="contacts-box">
-          <div className={variant === "split" ? "contacts" : `sec-cols n${Math.min(rows.length, 4)} contacts`}>
+          <div className={variant === "split" ? "contacts" : `sec-cols n${gridCols(rows.length)} contacts`}>
             {rows.map((r, j) => (
               <div key={j} className="contact">
                 <small>{r.label}</small>

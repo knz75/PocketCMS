@@ -11,4 +11,5 @@ Two accounts:
 - `owner@orbit-cycles.example` / `launch-the-rocket` - owner, can do everything.
   **Change this password right after restoring the copy online** (Users → owner → new password).
 
-The product pictures are AI-generated.
+The product pictures and the championship poster are AI-generated. The Galatrial championship, its teams
+and the Zvezdodyor sponsor were made up by the project's author; the poster is in Russian on purpose.

@@ -9,7 +9,7 @@ vi.mock("@/core/llm", () => ({
   },
 }));
 
-import { SECTION_TYPES, cleanSections, newSection } from "@/core/sections";
+import { SECTION_TYPES, cleanSections, gridCols, newSection } from "@/core/sections";
 import { THEMES, cleanTokens, resolveTokens, themeVars, tokensSchema } from "@/blocks/theme/themes";
 import themeServer, { readConfig } from "@/blocks/theme/server";
 import { getPreview, putPreview } from "@/core/preview";
@@ -169,5 +169,12 @@ describe("обновление базы: страницы из секций", ()
     expect(JSON.stringify(home.sections)).toContain('"button_href":"#contacts"');
     // Готовые секции проходят ту же проверку, что и сохранённые из редактора.
     expect(cleanSections(home.sections, [], []).errors).toEqual([]);
+  });
+});
+
+describe("сетка карточек", () => {
+  it("последний ряд как можно полнее", () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => gridCols(n))).toEqual([1, 2, 3, 4, 3, 3, 4, 4, 3, 4]);
+    expect(gridCols(5, 3)).toBe(3);
   });
 });
