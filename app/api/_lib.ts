@@ -33,7 +33,9 @@ export async function guardAdmin(): Promise<NextResponse | null> {
 }
 
 /** Действия блока, которые только читают данные (доступны наблюдателю). */
-export const READ_ACTIONS = new Set(["spec", "list", "get", "counts", "ref_options", "backlinks", "totals", "section_blocks", "themes", "fonts", "schedule_get"]);
+// preview - черновик для живого предпросмотра: лежит в памяти и в базу не пишется, поэтому
+// наблюдатель тоже видит страницу и оформление справа (иначе там вечное «обновляю…»).
+export const READ_ACTIONS = new Set(["spec", "list", "get", "counts", "ref_options", "backlinks", "totals", "section_blocks", "themes", "fonts", "schedule_get", "preview"]);
 
 /**
  * Сотрудник с доступом к блоку. write - меняет данные (наблюдателю нельзя).

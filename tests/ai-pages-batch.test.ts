@@ -128,3 +128,11 @@ describe("несколько товаров сразу", () => {
     llm.ok = true;
   });
 });
+
+describe("наблюдатель", () => {
+  it("видит предпросмотр, но ИИ и сохранение ему закрыты", async () => {
+    const { READ_ACTIONS } = await import("@/app/api/_lib");
+    expect(READ_ACTIONS.has("preview")).toBe(true);
+    for (const a of ["ai", "batch_parse", "batch_save", "delete", "set_status", "add_category"]) expect(READ_ACTIONS.has(a), a).toBe(false);
+  });
+});

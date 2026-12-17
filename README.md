@@ -34,8 +34,9 @@ a test-flight booking form with statuses, an orbital depot page built from recor
 in English, Polish and Russian. Everything was made in the admin, no code.
 
 To open it on your machine: start the installer, pick **Built-in database**, then **Move it from a copy**
-and choose [`examples/demo/orbit-cycles.cmsbackup`](examples/demo). Sign in with
-`demo@orbit-cycles.example` / `pedal-to-the-moon` (change the password if you put it online).
+and choose [`examples/demo/orbit-cycles.cmsbackup`](examples/demo). Two accounts:
+`demo@orbit-cycles.example` / `pedal-to-the-moon` can look at everything but change nothing (as on a public demo),
+`owner@orbit-cycles.example` / `launch-the-rocket` can do everything. Change the owner password if you put it online.
 
 | Page editor with live preview | A record with statuses |
 |---|---|
@@ -84,7 +85,7 @@ counts tokens and stops at a monthly limit you set.
   uploaded ones are data (`core/declarative`).
 - `core/capabilities.ts` lists what the CMS can and cannot do. The AI reads it, so it does not promise
   features that are not there.
-- 279 tests (`npm test`), each test file on its own in-memory PostgreSQL.
+- 280 tests (`npm test`), each test file on its own in-memory PostgreSQL.
 
 A note on the source: admin strings are written in Russian inside `__("…")`, like WordPress gettext,
 with English and Polish dictionaries in `core/i18n`. Code comments are in Russian too.
@@ -96,7 +97,7 @@ over a single connection and suits small sites; use your own PostgreSQL for more
 
 ## Status
 
-Early: v1.17, a one-person project. Issues and feedback are welcome.
+Early: v1.17.1, a one-person project. Issues and feedback are welcome.
 Changes by version: [CHANGELOG.md](CHANGELOG.md). Full manual (Russian): [docs/manual.ru.md](docs/manual.ru.md).
 
 ## License

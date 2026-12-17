@@ -164,7 +164,7 @@ export default function AdminShell({
             <span>{__("Стиль сайта, цвета, шрифты, шапка. Можно попросить ИИ или показать скриншот понравившегося сайта.")}</span>
           </Link>
         )}
-        {nodes.some((n) => n.id === "theme") && (
+        {owner && nodes.some((n) => n.id === "theme") && (
           <Link className="dash-card" href="/admin/site">
             <i>☎</i>
             <b>{__("Настройки сайта")}</b>
