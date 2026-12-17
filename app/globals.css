@@ -377,3 +377,13 @@ table.users input[type=text] { width: 160px; }
 .attach-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 180px; padding: 3px 4px 3px 9px; border-radius: 999px; background: var(--line, #eee); font-size: 12.5px; }
 .attach-chip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .attach-chip button { border: 0; background: none; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; color: var(--muted); }
+
+/* Ход загрузки файла: имя, полоска, «Загружаю 45%» / что делает сервер */
+.upl { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; padding: 10px 12px; border: 1px solid #d0d5dd; border-radius: 10px; background: #f8fafc; }
+.upl-top { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.upl-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upl-bar { height: 6px; border-radius: 3px; background: #e4e7ec; overflow: hidden; }
+.upl-bar i { display: block; height: 100%; background: #2563eb; border-radius: 3px; transition: width .2s; }
+.upl-bar.wait i { transition: none; background: linear-gradient(90deg, #2563eb 0%, #93b4f5 50%, #2563eb 100%); background-size: 200% 100%; animation: upl-run 1.2s linear infinite; }
+@keyframes upl-run { from { background-position: 200% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .upl-bar.wait i { animation: none; } }

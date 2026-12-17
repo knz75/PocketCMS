@@ -97,7 +97,7 @@ over a single connection and suits small sites; use your own PostgreSQL for more
 
 ## Status
 
-Early: v1.17.1, a one-person project. Issues and feedback are welcome.
+Early: v1.17.2, a one-person project. Issues and feedback are welcome.
 Changes by version: [CHANGELOG.md](CHANGELOG.md). Full manual (Russian): [docs/manual.ru.md](docs/manual.ru.md).
 
 ## License

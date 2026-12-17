@@ -3,6 +3,8 @@ import { __, adminLang } from "@/core/i18n/admin";
 import { LangSwitch } from "@/core/i18n/provider";
 import { useEffect, useState } from "react";
 import AiForm from "../_components/ai-form";
+import UploadProgress from "@/core/ui/upload-progress";
+import { sendForm } from "@/core/ui/upload";
 import { languageLabel, BUILTIN, LANGUAGE_CODES, languageName } from "@/core/site/i18n";
 import { allCurrencies, currencyName } from "@/core/site/money";
 
@@ -255,6 +257,7 @@ function EnvCheck() {
 function RestoreBox({ busy, run, open, setOpen }: Pick<StepProps, "busy" | "run"> & { open: boolean; setOpen: (v: boolean) => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
+  const [done, setDone] = useState<number | null>(null);
   if (!open)
     return (
       <p className="muted restore-link">
@@ -272,6 +275,7 @@ function RestoreBox({ busy, run, open, setOpen }: Pick<StepProps, "busy" | "run"
         <span>{__("Файл копии (.cmsbackup)")}</span>
         <input type="file" accept=".cmsbackup" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       </label>
+      {done !== null && file && <UploadProgress file={file} done={done} after={__("Переношу сайт… Это может занять минуту, не закрывайте страницу.")} />}
       <label className="field">
         <span>{__("Пароль копии - если скачивали с ключами")}</span>
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" />
@@ -286,10 +290,14 @@ function RestoreBox({ busy, run, open, setOpen }: Pick<StepProps, "busy" | "run"
               const fd = new FormData();
               fd.append("file", file!);
               fd.append("password", password);
-              const res = await fetch("/api/install/restore", { method: "POST", body: fd });
-              const d = await res.json().catch(() => ({}));
-              if (!res.ok) throw new Error(d.error ?? `HTTP ${res.status}`);
-              location.href = d.redirect ?? "/login";
+              setDone(0);
+              try {
+                const r = await sendForm<{ error?: string; redirect?: string }>("/api/install/restore", fd, setDone, __("Нет связи с сервером"));
+                if (!r.ok) throw new Error(r.data.error ?? `HTTP ${r.status}`);
+                location.href = r.data.redirect ?? "/login";
+              } finally {
+                setDone(null);
+              }
             })
           }
         >

@@ -1669,4 +1669,10 @@ export const PL: Record<string, string> = {
   "ИИ не подключён: настройте его в разделе «ИИ» или добавляйте товары по одному": "AI nie jest podłączone: skonfiguruj je w dziale „AI” albo dodawaj produkty pojedynczo",
   "ИИ не смог разобрать список, попробуйте ещё раз или вставьте его частями": "AI nie zdołało odczytać listy, spróbuj ponownie lub wklej ją w częściach",
   "Нет товаров для добавления": "Brak produktów do dodania",
+  "Нет связи с сервером": "Brak połączenia z serwerem",
+  "Загружаю {0}%": "Wysyłam {0}%",
+  "Обрабатываю…": "Przetwarzam…",
+  "Проверяю копию…": "Sprawdzam kopię…",
+  "Восстанавливаю данные… Это может занять минуту, не закрывайте страницу.": "Przywracam dane… To może potrwać minutę, nie zamykaj strony.",
+  "Переношу сайт… Это может занять минуту, не закрывайте страницу.": "Przenoszę stronę… To może potrwać minutę, nie zamykaj strony.",
 };

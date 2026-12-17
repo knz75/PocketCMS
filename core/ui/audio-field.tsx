@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { __ } from "@/core/i18n/admin";
+import { sendForm } from "./upload";
 
 /**
  * Поле «звук» для форм админки (секция «Аудио»). value - id в таблице media, как у картинок;
@@ -8,7 +9,8 @@ import { __ } from "@/core/i18n/admin";
  */
 export default function AudioField({ label, value, onChange }: { label: string; value: string | null; onChange: (id: string | null) => void }) {
   const [url, setUrl] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // false - ничего не грузится, число - сколько ушло (0..1)
+  const [busy, setBusy] = useState<number | false>(false);
   const [err, setErr] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -28,15 +30,14 @@ export default function AudioField({ label, value, onChange }: { label: string; 
   }, [value]);
 
   async function upload(f: File) {
-    setBusy(true);
+    setBusy(0);
     setErr(null);
     try {
       const fd = new FormData();
       fd.append("file", f);
       fd.append("kind", "audio");
-      const res = await fetch("/api/media", { method: "POST", body: fd });
-      const r = await res.json();
-      if (!res.ok) throw new Error(r.error ?? __("Не удалось загрузить"));
+      const { ok, data: r } = await sendForm<{ id: string; url: string; error?: string }>("/api/media", fd, (d) => setBusy(d), __("Нет связи с сервером"));
+      if (!ok) throw new Error(r.error ?? __("Не удалось загрузить"));
       setUrl(r.url);
       onChange(r.id);
     } catch (e) {
@@ -53,11 +54,11 @@ export default function AudioField({ label, value, onChange }: { label: string; 
       <div className="audio-box">
         {url ? <audio src={url} controls preload="none" /> : <div className="image-empty audio-none">{__("нет звука")}</div>}
         <div className="image-actions">
-          <button type="button" className="btn sm" disabled={busy} onClick={() => input.current?.click()}>
-            {busy ? __("Загружаю…") : url ? __("Заменить") : __("Загрузить")}
+          <button type="button" className="btn sm" disabled={busy !== false} onClick={() => input.current?.click()}>
+            {busy !== false ? (busy < 1 ? __("Загружаю {0}%", { 0: Math.round(busy * 100) }) : __("Обрабатываю…")) : url ? __("Заменить") : __("Загрузить")}
           </button>
           {url && (
-            <button type="button" className="btn sm" disabled={busy} onClick={() => (onChange(null), setUrl(null))}>
+            <button type="button" className="btn sm" disabled={busy !== false} onClick={() => (onChange(null), setUrl(null))}>
               {__("Убрать")}
             </button>
           )}

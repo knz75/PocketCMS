@@ -1,4 +1,5 @@
 "use client";
+import { sendForm } from "@/core/ui/upload";
 import { useEffect, useState } from "react";
 import type { SpecField, SpecForm } from "./spec";
 import type { SiteStrings } from "@/core/site/i18n";
@@ -36,15 +37,18 @@ export default function PublicForm({
   // Файл уходит на сервер сразу при выборе; в заявку попадает его id.
   const [names, setNames] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState<string | null>(null);
+  const [pct, setPct] = useState(0);
   async function attach(key: string, file: File) {
     setUploading(key);
+    setPct(0);
     setErrors((e) => ({ ...e, [key]: "" }));
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch(`/api/forms/${blockId}/files`, { method: "POST", body: fd });
-      const r = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(r.error ?? t.form_failed);
+      const { ok, data: r } = await sendForm<{ id: string; name: string; error?: string }>(`/api/forms/${blockId}/files`, fd, (d) => setPct(Math.round(d * 100))).catch(() => {
+        throw new Error(t.form_failed);
+      });
+      if (!ok) throw new Error(r.error ?? t.form_failed);
       setV((c) => ({ ...c, [key]: r.id }));
       setNames((n) => ({ ...n, [key]: r.name }));
     } catch (e) {
@@ -116,7 +120,7 @@ export default function PublicForm({
           input = (
             <span className="site-file">
               <input type="file" disabled={uploading === f.key} onChange={(e) => e.target.files?.[0] && attach(f.key, e.target.files[0])} />
-              {names[f.key] && <small>📎 {names[f.key]}</small>}
+              {uploading === f.key ? <small>⏳ {pct}%</small> : names[f.key] && <small>📎 {names[f.key]}</small>}
             </span>
           );
         else if (f.type === "textarea") input = <textarea rows={4} value={str} onChange={(e) => set(e.target.value)} />;

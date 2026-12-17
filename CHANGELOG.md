@@ -2,6 +2,8 @@
 
 Short list of what each version added. Details (in Russian): [docs/manual.ru.md](docs/manual.ru.md).
 
+- **1.17.2** - Uploads show what is happening: file name, size, a progress bar with percent, then what the server
+  is doing ("Checking the backup…"). Restoring a backup no longer looks frozen.
 - **1.17.1** - The demo copy has a view-only account (safe to publish) and an owner account; view-only users
   now see live previews.
 - **1.17** - AI for any page: describe a page and get it built from sections, or ask to change the current one;

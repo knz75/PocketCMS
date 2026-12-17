@@ -1,6 +1,8 @@
 "use client";
 import { __ } from "@/core/i18n/admin";
 import { useCallback, useEffect, useRef, useState } from "react";
+import UploadProgress from "@/core/ui/upload-progress";
+import { sendForm } from "@/core/ui/upload";
 
 interface Saved {
   file: string;
@@ -116,6 +118,9 @@ function Backups({ say }: { say: (ok: boolean, t: string) => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [info, setInfo] = useState<Info | null>(null);
   const [rpw, setRpw] = useState("");
+  // Ход загрузки и ошибка - прямо у поля файла, а не вверху страницы.
+  const [up, setUp] = useState<{ done: number; after: string } | null>(null);
+  const [fileErr, setFileErr] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const load = useCallback(() => fetch("/api/backup").then((r) => r.json()).then((d) => setSaved(d.saved ?? [])), []);
   useEffect(() => {
@@ -124,6 +129,8 @@ function Backups({ say }: { say: (ok: boolean, t: string) => void }) {
 
   const restoreDone = (r: { rows: number; uploads: number }) => {
     say(true, __("Восстановлено: записей в базе {0}, картинок {1}. Сейчас откроется вход - войдите логином и паролем из копии.", { 0: r.rows, 1: r.uploads }));
+    // Сообщение - вверху страницы: показываем его, пока не открылся вход.
+    window.scrollTo({ top: 0, behavior: "smooth" });
     setTimeout(() => (location.href = "/admin"), 3500);
   };
 
@@ -171,20 +178,31 @@ function Backups({ say }: { say: (ok: boolean, t: string) => void }) {
           ref={input}
           type="file"
           accept=".cmsbackup"
+          disabled={!!up}
           onChange={async (e) => {
             const f = e.target.files?.[0] ?? null;
             setFile(f);
             setInfo(null);
+            setFileErr(null);
             if (!f) return;
             const fd = new FormData();
             fd.append("file", f);
             fd.append("op", "inspect");
-            const r = await fetch("/api/backup", { method: "POST", body: fd }).then((x) => x.json());
-            if (r.ok) setInfo(r.info);
-            else say(false, r.error ?? __("Ошибка"));
+            setUp({ done: 0, after: __("Проверяю копию…") });
+            try {
+              const r = await sendForm<{ ok?: boolean; info?: Info; error?: string }>("/api/backup", fd, (done) => setUp((u) => u && { ...u, done }), __("Нет связи с сервером"));
+              if (r.data.ok && r.data.info) setInfo(r.data.info);
+              else setFileErr(r.data.error ?? __("Ошибка {0}", { 0: r.status }));
+            } catch (er) {
+              setFileErr((er as Error).message);
+            } finally {
+              setUp(null);
+            }
           }}
         />
-        {info && file && (
+        {up && file && <UploadProgress file={file} done={up.done} after={up.after} />}
+        {fileErr && <div className="err small">{fileErr}</div>}
+        {info && file && !up && (
           <>
             <div>
               {__("Копия от")}{" "}<b>{when(info.created_at)}</b>
@@ -204,13 +222,21 @@ function Backups({ say }: { say: (ok: boolean, t: string) => void }) {
                 onClick={async () => {
                   if (!confirm(__("Заменить данные сайта данными из копии?"))) return;
                   setBusy(true);
+                  setFileErr(null);
                   const fd = new FormData();
                   fd.append("file", file);
                   fd.append("password", rpw);
-                  const r = await fetch("/api/backup", { method: "POST", body: fd }).then((x) => x.json());
-                  setBusy(false);
-                  if (r.ok) restoreDone(r);
-                  else say(false, r.error ?? __("Ошибка"));
+                  setUp({ done: 0, after: __("Восстанавливаю данные… Это может занять минуту, не закрывайте страницу.") });
+                  try {
+                    const r = await sendForm<{ ok?: boolean; error?: string; rows: number; uploads: number }>("/api/backup", fd, (done) => setUp((u) => u && { ...u, done }), __("Нет связи с сервером"));
+                    if (r.data.ok) restoreDone(r.data);
+                    else setFileErr(r.data.error ?? __("Ошибка {0}", { 0: r.status }));
+                  } catch (er) {
+                    setFileErr((er as Error).message);
+                  } finally {
+                    setUp(null);
+                    setBusy(false);
+                  }
                 }}
               >
                 {__("Восстановить")}
