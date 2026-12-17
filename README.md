@@ -29,6 +29,10 @@ Requirements: Node.js 22+, 512 MB RAM, PostgreSQL 13+ or the built-in database.
 
 ## The demo: Orbit Cycles
 
+**Live: [cms-uryi.onrender.com](https://cms-uryi.onrender.com)**, admin at
+[/admin](https://cms-uryi.onrender.com/admin) - `demo@orbit-cycles.example` / `pedal-to-the-moon`, view-only.
+It is a free instance: the first visit after a quiet spell can take about 50 seconds to wake up.
+
 The screenshots show Orbit Cycles, a made-up shop that sells bicycles for space: a catalog of 12 products,
 a test-flight booking form with statuses, an orbital depot page built from records, a button that calls mission control (with sound), and the whole site
 in English, Polish and Russian. Everything was made in the admin, no code.
