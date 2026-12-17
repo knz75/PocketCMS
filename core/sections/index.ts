@@ -18,7 +18,8 @@ export type SectionType =
   | "text"
   | "button"
   | "records"
-  | "form";
+  | "form"
+  | "audio";
 
 export type Scheme = "default" | "alt" | "accent" | "dark";
 
@@ -39,6 +40,8 @@ export interface Section {
   title?: string;
   text?: string;
   image_id?: string | null;
+  /** audio: id звука в media; надпись на кнопке - button_label */
+  audio_id?: string | null;
   /** records / form: id загруженного блока */
   block?: string;
   /** records: сколько записей */
@@ -55,7 +58,7 @@ export interface Section {
   sample?: boolean;
 }
 
-type F = "kicker" | "title" | "text" | "image" | "button" | "button2" | "block" | "form_block" | "limit" | "items";
+type F = "kicker" | "title" | "text" | "image" | "button" | "button2" | "block" | "form_block" | "limit" | "items" | "audio";
 type ItemF = "title" | "text" | "image" | "label" | "href";
 
 export interface SectionTypeDef {
@@ -283,6 +286,18 @@ export const SECTION_TYPES: SectionTypeDef[] = [
     ],
     preset: { variant: "split", title: "Напишите нам", text: "Заполните форму - мы ответим." },
   },
+  {
+    type: "audio",
+    label: "Аудио",
+    hint: "Звук по кнопке: приветствие, подкаст, музыка, экскурсия",
+    icon: "♪",
+    fields: ["kicker", "title", "text", "image", "audio"],
+    variants: [
+      { v: "button", label: "Большая кнопка" },
+      { v: "player", label: "Плеер" },
+    ],
+    preset: { variant: "button", title: "Послушайте", text: "Одна фраза о том, что в записи.", button_label: "Слушать" },
+  },
 ];
 
 export const SCHEMES: { v: Scheme; label: string }[] = [
@@ -336,6 +351,12 @@ export function cleanSections(raw: unknown, blocks: string[], blocksWithForm: st
       sec[`${k}_href`] = href;
     };
     if (has("button")) button("button");
+    if (has("audio")) {
+      if (typeof s.audio_id === "string" && UUID.test(s.audio_id)) sec.audio_id = s.audio_id.toLowerCase();
+      else errors.push({ field: "sections", message: `${n}: загрузите звук` });
+      const label = str(s, "button_label", 40);
+      if (label) sec.button_label = label;
+    }
     if (has("button2")) button("button2");
     if (type === "hero" && !title) errors.push({ field: "sections", message: `${n}: нужен заголовок` });
     if (type === "text" && !text && !sec.image_id) errors.push({ field: "sections", message: `${n}: пустой текст` });

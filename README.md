@@ -30,7 +30,7 @@ Requirements: Node.js 22+, 512 MB RAM, PostgreSQL 13+ or the built-in database.
 ## The demo: Orbit Cycles
 
 The screenshots show Orbit Cycles, a made-up shop that sells bicycles for space: a catalog of 12 products,
-a test-flight booking form with statuses, an orbital depot page built from records, and the whole site
+a test-flight booking form with statuses, an orbital depot page built from records, a button that calls mission control (with sound), and the whole site
 in English, Polish and Russian. Everything was made in the admin, no code.
 
 To open it on your machine: start the installer, pick **Built-in database**, then **Move it from a copy**
@@ -46,7 +46,7 @@ and choose [`examples/demo/orbit-cycles.cmsbackup`](examples/demo). Sign in with
 ## What it does
 
 - **Pages from sections**: hero, text, features, pricing, testimonials, FAQ, gallery, stats, contacts,
-  forms, lists of records; live preview while editing;
+  forms, lists of records, audio; live preview while editing;
   themes with colours and fonts.
 - **Your own blocks without code**: fields, relations ("repair → client"), statuses, totals ("Debt",
   "Cars in work"), visitor forms with spam protection, public pages. Upload a `block.json`
@@ -79,26 +79,10 @@ counts tokens and stops at a monthly limit you set.
   uploaded ones are data (`core/declarative`).
 - `core/capabilities.ts` lists what the CMS can and cannot do. The AI reads it, so it does not promise
   features that are not there.
-- 272 tests (`npm test`), each test file on its own in-memory PostgreSQL.
+- 275 tests (`npm test`), each test file on its own in-memory PostgreSQL.
 
 A note on the source: admin strings are written in Russian inside `__("…")`, like WordPress gettext,
 with English and Polish dictionaries in `core/i18n`. Code comments are in Russian too.
-
-## The demo: Orbit Cycles
-
-The screenshots show Orbit Cycles, a made-up shop that sells bicycles for space: a catalog of 12 products,
-a test-flight booking form with statuses, an orbital depot page built from records, and the whole site
-in English, Polish and Russian. Everything was made in the admin, no code.
-
-To open it on your machine: start the installer, pick **Built-in database**, then **Move it from a copy**
-and choose [`examples/demo/orbit-cycles.cmsbackup`](examples/demo). Sign in with
-`demo@orbit-cycles.example` / `pedal-to-the-moon` (change the password if you put it online).
-
-| Page editor with live preview | A record with statuses |
-|---|---|
-| ![Page editor](docs/images/admin-page.png) | ![Record](docs/images/admin-record.png) |
-| **Translations** | **The catalog in Polish** |
-| ![Translations](docs/images/admin-translate.png) | ![Catalog in Polish](docs/images/catalog-pl.png) |
 
 ## What it does not do (yet)
 
@@ -107,7 +91,7 @@ over a single connection and suits small sites; use your own PostgreSQL for more
 
 ## Status
 
-Early: v1.16.1, a one-person project. Issues and feedback are welcome.
+Early: v1.16.2, a one-person project. Issues and feedback are welcome.
 Changes by version: [CHANGELOG.md](CHANGELOG.md). Full manual (Russian): [docs/manual.ru.md](docs/manual.ru.md).
 
 ## License

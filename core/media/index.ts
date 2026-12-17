@@ -6,33 +6,47 @@ import { sql } from "../db/pg";
 import { dataDir } from "../db/config";
 
 /**
- * Картинки - общая часть ядра: ими пользуются тема (логотип), страницы, товары.
+ * Картинки и звук - общая часть ядра: картинками пользуются тема (логотип), страницы, товары;
+ * звук - секция «Аудио» на страницах.
  * Запись - в таблице media, содержимое - в media_data (база переживает перезапуск на любом хостинге),
  * копия на диске data/uploads - быстрый кэш. Блоки хранят только id.
  */
 export const MAX_UPLOAD = 8 * 1024 * 1024;
 
-const KINDS: { ext: string; mime: string; test: (b: Buffer) => boolean }[] = [
-  { ext: "jpg", mime: "image/jpeg", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
-  { ext: "png", mime: "image/png", test: (b) => b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])) },
-  { ext: "gif", mime: "image/gif", test: (b) => b.subarray(0, 4).toString("latin1") === "GIF8" },
-  { ext: "webp", mime: "image/webp", test: (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP" },
+export type MediaKind = "image" | "audio";
+
+const KINDS: { ext: string; mime: string; kind: MediaKind; test: (b: Buffer) => boolean }[] = [
+  { ext: "jpg", mime: "image/jpeg", kind: "image", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  { ext: "png", mime: "image/png", kind: "image", test: (b) => b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])) },
+  { ext: "gif", mime: "image/gif", kind: "image", test: (b) => b.subarray(0, 4).toString("latin1") === "GIF8" },
+  { ext: "webp", mime: "image/webp", kind: "image", test: (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP" },
+  // MP3: тег ID3 или сразу кадр (11 бит синхронизации)
+  { ext: "mp3", mime: "audio/mpeg", kind: "audio", test: (b) => b.subarray(0, 3).toString("latin1") === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) },
+  { ext: "m4a", mime: "audio/mp4", kind: "audio", test: (b) => b.subarray(4, 8).toString("latin1") === "ftyp" && /^(M4A |M4B |mp42|isom)$/.test(b.subarray(8, 12).toString("latin1")) },
+  { ext: "ogg", mime: "audio/ogg", kind: "audio", test: (b) => b.subarray(0, 4).toString("latin1") === "OggS" },
+  { ext: "wav", mime: "audio/wav", kind: "audio", test: (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WAVE" },
 ];
+
+/** Тип загрузки по содержимому (не по имени): null - не картинка (или не звук). */
+export function detectMedia(bytes: Buffer, kind: MediaKind = "image") {
+  return KINDS.find((k) => k.kind === kind && k.test(bytes)) ?? null;
+}
+export const MEDIA_MIME: Record<string, string> = Object.fromEntries(KINDS.map((k) => [k.ext, k.mime]));
 
 export const uploadsDir = () => path.join(dataDir(), "uploads");
 export const mediaUrl = (file: string) => `/media/${file}`;
-export const FILE_RE = /^[0-9a-f]{32}\.(jpg|png|gif|webp)$/;
+export const FILE_RE = /^[0-9a-f]{32}\.(jpg|png|gif|webp|mp3|m4a|ogg|wav)$/;
 
 export interface MediaItem {
   id: string;
   url: string;
 }
 
-/** Сохранить картинку. Тип определяется по содержимому, а не по имени файла (SVG и прочее не принимаются). */
-export async function saveUpload(bytes: Buffer, originalName: string): Promise<MediaItem> {
+/** Сохранить картинку или звук. Тип определяется по содержимому, а не по имени файла (SVG и прочее не принимаются). */
+export async function saveUpload(bytes: Buffer, originalName: string, want: MediaKind = "image"): Promise<MediaItem> {
   if (bytes.length > MAX_UPLOAD) throw new Error("Файл больше 8 МБ");
-  const kind = KINDS.find((k) => k.test(bytes));
-  if (!kind) throw new Error("Нужна картинка JPG, PNG, WEBP или GIF");
+  const kind = detectMedia(bytes, want);
+  if (!kind) throw new Error(want === "audio" ? "Нужен звук MP3, M4A, OGG или WAV" : "Нужна картинка JPG, PNG, WEBP или GIF");
   const file = `${crypto.randomBytes(16).toString("hex")}.${kind.ext}`;
   await sql()`insert into media_data (file, data) values (${file}, ${bytes}) on conflict (file) do nothing`;
   await cacheWrite(file, bytes);

@@ -616,6 +616,17 @@ a.site-card:hover .site-card-img { transform: scale(1.03); }
 .cta-plain .site-btns { justify-content: center; margin-top: 18px; }
 .sec-button.v-plain { padding: calc(var(--sec) * .6) 0; }
 
+/* аудио */
+.audio-center { text-align: center; max-width: 760px; margin: 0 auto; }
+.audio-center .site-btns { justify-content: center; }
+.sec-audio .site-btns { margin-top: 22px; }
+.audio-btn .audio-ico { display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; background: var(--s-btn-text); color: var(--s-btn); font-size: .75em; line-height: 1; }
+.audio-btn.on { animation: audio-pulse 1.4s ease-in-out infinite; }
+@keyframes audio-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--s-btn) 50%, transparent); } 60% { box-shadow: 0 0 0 16px transparent; } }
+@media (prefers-reduced-motion: reduce) { .audio-btn.on { animation: none; } }
+.audio-player { width: 100%; max-width: 560px; }
+.audio-empty { width: 100%; max-width: 560px; height: 54px; }
+
 /* форма */
 .form-center { max-width: 640px; margin: 0 auto; }
 .form-center .site-form { margin: 0 auto; }

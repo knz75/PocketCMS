@@ -2,6 +2,7 @@
 import { __ } from "@/core/i18n/admin";
 import { useEffect, useState } from "react";
 import ImageField from "@/core/ui/image-field";
+import AudioField from "@/core/ui/audio-field";
 import { useRouter } from "next/navigation";
 import { CONTACT_KINDS } from "@/core/site/contacts";
 import { SCHEMES, SECTION_TYPES, newSection, sectionDef, type Section, type SectionItem, type SectionType } from "@/core/sections";
@@ -59,7 +60,7 @@ export function SectionSettings({
   const [leadNote, setLeadNote] = useState("");
   const def = sectionDef(s.type)!;
   // Поменяли текст, картинку, кнопку или пункты - секция больше не «пример».
-  const CONTENT = ["kicker", "title", "text", "image_id", "items", "button_label", "button2_label", "block"];
+  const CONTENT = ["kicker", "title", "text", "image_id", "audio_id", "items", "button_label", "button2_label", "block"];
   const set = (p: Partial<Section>) => onChange({ ...s, ...p, ...(Object.keys(p).some((k) => CONTENT.includes(k)) ? { sample: undefined } : {}) });
   const has = (f: string) => (def.fields as string[]).includes(f);
   const variant = s.variant ?? def.preset.variant;
@@ -120,10 +121,16 @@ export function SectionSettings({
       ) : null}
       {has("image") && (
         <ImageField
-          label={s.type === "hero" ? (variant === "overlay" ? __("Фото на фон") : __("Фото")) : s.type === "text" ? __("Картинка над текстом") : __("Фото")}
+          label={s.type === "hero" ? (variant === "overlay" ? __("Фото на фон") : __("Фото")) : s.type === "text" ? __("Картинка над текстом") : s.type === "audio" ? __("Обложка (необязательно)") : __("Фото")}
           value={s.image_id ?? null}
           onChange={(v) => set({ image_id: v })}
         />
+      )}
+      {has("audio") && (
+        <>
+          <AudioField label={__("Звук")} value={s.audio_id ?? null} onChange={(v) => set({ audio_id: v })} />
+          {variant !== "player" && inp("button_label", __("Надпись на кнопке"), __("Слушать"))}
+        </>
       )}
       {has("button") && (
         <div className="row2">

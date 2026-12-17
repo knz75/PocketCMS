@@ -2,6 +2,8 @@
 
 Short list of what each version added. Details (in Russian): [docs/manual.ru.md](docs/manual.ru.md).
 
+- **1.16.2** - Audio section: a big play button or a player, MP3/M4A/OGG/WAV uploaded like images and streamed
+  with Range requests; the demo can now call mission control.
 - **1.16.1** - Catalog products can be translated too (name, description, specifications); a few admin labels
   that stayed in Russian are fixed; demo site Orbit Cycles in `examples/demo`.
 - **1.16** - Sites in several languages (`/pl/...`, switcher, hreflang, translation by hand or AI);

@@ -6,7 +6,7 @@ import { readForm } from "@/core/http/body";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Загрузка картинки (владелец или редактор). multipart/form-data, поле file. */
+/** Загрузка картинки или звука (владелец или редактор). multipart/form-data, поле file; kind=audio - звук. */
 export async function POST(req: Request) {
   const user = await guardStaff(true);
   if (user instanceof NextResponse) return user;
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   const f = form.get("file");
   if (!(f instanceof File)) return fail("Ожидается файл");
   try {
-    return json(await saveUpload(Buffer.from(await f.arrayBuffer()), f.name));
+    return json(await saveUpload(Buffer.from(await f.arrayBuffer()), f.name, form.get("kind") === "audio" ? "audio" : "image"));
   } catch (e) {
     return fail((e as Error).message);
   }

@@ -21,9 +21,13 @@ const UUID = "0b9f1c2e-1111-4a2b-8c3d-1234567890ab";
 describe("секции v1.4", () => {
   const ok = (raw: unknown[]) => cleanSections(raw, ["works"], ["works"]);
 
-  it("заготовка каждого вида проходит проверку (записи и форма - с выбранным разделом)", () => {
+  it("заготовка каждого вида проходит проверку (записи и форма - с выбранным разделом, аудио - с загруженным звуком)", () => {
     for (const t of SECTION_TYPES) {
-      const s = { ...newSection(t.type), ...(t.type === "records" || t.type === "form" ? { block: "works" } : {}) };
+      const s = {
+        ...newSection(t.type),
+        ...(t.type === "records" || t.type === "form" ? { block: "works" } : {}),
+        ...(t.type === "audio" ? { audio_id: "00000000-0000-4000-8000-000000000000" } : {}),
+      };
       expect(ok([s]).errors, t.type).toEqual([]);
     }
   });

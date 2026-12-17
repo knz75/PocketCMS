@@ -159,6 +159,9 @@ button.link { background: none; border: 0; padding: 0; color: #2f5bea; cursor: p
 .image-box img, .image-empty { width: 96px; height: 72px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: #f3f4f6; }
 .image-empty { display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); }
 .image-actions { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.audio-box { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.audio-box audio { width: 260px; max-width: 100%; height: 40px; }
+.audio-none { width: 160px; height: 40px; }
 .plain-menu { display: flex; gap: 14px; margin: 8px 0 24px; }
 
 /* блок "Тема": окно настроек */

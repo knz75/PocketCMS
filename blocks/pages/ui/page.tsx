@@ -9,6 +9,7 @@ import { RichText } from "../text";
 import { resolveLink, siteContacts } from "@/core/site/links";
 import { CONTACT_ICON, contactText, filledContacts } from "@/core/site/contacts";
 import { Socials } from "@/core/site/socials";
+import { AudioButton, AudioPlayer } from "../audio";
 
 export interface PageData {
   title: string;
@@ -40,9 +41,12 @@ export async function PageBody({ page, editable = false }: { page: PageData; edi
   const hasContacts = filledContacts(contacts).length > 0 || !!contacts.address || !!contacts.hours;
   const ITEMS = ["features", "gallery", "testimonials", "faq", "pricing", "stats", "logos"];
   const visible = (s: Section) =>
-    editable || ((!ITEMS.includes(s.type) || (s.items?.length ?? 0) > 0) && (s.type !== "contacts" || hasContacts || (s.items?.length ?? 0) > 0));
+    editable ||
+    ((!ITEMS.includes(s.type) || (s.items?.length ?? 0) > 0) &&
+      (s.type !== "contacts" || hasContacts || (s.items?.length ?? 0) > 0) &&
+      (s.type !== "audio" || !!s.audio_id));
   const sections = all.filter(visible);
-  const ids = sections.flatMap((s) => [s.image_id ?? null, ...(s.items ?? []).map((i) => i.image_id ?? null)]);
+  const ids = sections.flatMap((s) => [s.image_id ?? null, s.audio_id ?? null, ...(s.items ?? []).map((i) => i.image_id ?? null)]);
   const img = await mediaUrls(ids);
   const showTitle = sections[0]?.type !== "hero";
   // Якоря для кнопок «к форме», «к контактам»: первая секция каждого вида получает id = вид.
@@ -461,6 +465,28 @@ async function SectionView({ s, img, first, attrs, ctx }: { s: Section; img: Img
           <Head s={s} />
           {cards}
         </>
+      );
+    }
+
+    case "audio": {
+      const src = s.audio_id ? img[s.audio_id] : undefined;
+      if (!src && !ctx.editable) return null;
+      const play = src ? variant === "player" ? <AudioPlayer src={src} /> : <AudioButton src={src} label={s.button_label} /> : <div className="sec-noimg audio-empty" />;
+      if (s.image_id && img[s.image_id])
+        return wrap(
+          <div className="sec-2col">
+            <Pic id={s.image_id} img={img} className="sec-img" />
+            <div className="audio-side">
+              <Head s={s} />
+              <div className="site-btns">{play}</div>
+            </div>
+          </div>
+        );
+      return wrap(
+        <div className="audio-center">
+          <Head s={s} center />
+          <div className="site-btns">{play}</div>
+        </div>
       );
     }
 
