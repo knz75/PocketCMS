@@ -2,6 +2,9 @@
 
 Short list of what each version added. Details (in Russian): [docs/manual.ru.md](docs/manual.ru.md).
 
+- **1.17** - AI for any page: describe a page and get it built from sections, or ask to change the current one;
+  AI keeps only pictures and sounds already on the page and never saves by itself. Several products at once:
+  paste a price list or an Excel table, check names and prices, add them all.
 - **1.16.2** - Audio section: a big play button or a player, MP3/M4A/OGG/WAV uploaded like images and streamed
   with Range requests; the demo can now call mission control.
 - **1.16.1** - Catalog products can be translated too (name, description, specifications); a few admin labels

@@ -185,6 +185,27 @@
 .tai { margin: 14px; border: 1px solid #c7d4ff; background: linear-gradient(180deg, #f5f7ff, #fff); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .tai-h { display: flex; flex-direction: column; gap: 2px; }
 .tai-h small { font-size: 12px; line-height: 1.35; }
+.page-ai { margin: 0 0 12px; position: relative; }
+.page-ai .tai-h { padding-right: 28px; }
+.page-ai .tai-h .ico { position: absolute; top: 8px; right: 8px; }
+.batch { margin: 0 0 12px; position: relative; }
+.batch .tai-h { padding-right: 28px; }
+.batch .tai-h .ico { position: absolute; top: 8px; right: 8px; }
+.batch textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid #d0d5dd; border-radius: 8px; resize: vertical; }
+.batch .btns { display: flex; gap: 8px; align-items: center; }
+.batch .spacer { flex: 1; }
+.pl-head .btns { display: flex; gap: 8px; }
+.batch-list { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; }
+.batch-row { display: flex; gap: 8px; align-items: flex-start; background: #fff; border: 1px solid #e4e7ec; border-radius: 8px; padding: 8px; cursor: pointer; }
+.batch-row.off { opacity: .5; }
+.batch-row > input { margin-top: 8px; }
+.batch-fields { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.batch-fields input:not([type]) { width: 100%; padding: 5px 8px; border: 1px solid #d0d5dd; border-radius: 6px; font: inherit; }
+.batch-name { font-weight: 600; }
+.batch-sub { display: flex; gap: 8px; align-items: center; }
+.batch-fields input.batch-price { width: 96px; }
+.batch-desc { font-size: 12px; line-height: 1.35; }
+.batch-fields em.err { font-style: normal; }
 .tai-hints { display: flex; flex-wrap: wrap; gap: 5px; }
 .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
 .chip:hover { border-color: var(--accent); color: var(--accent); }

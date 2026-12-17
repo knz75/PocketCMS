@@ -6,6 +6,7 @@ import LivePreview from "@/core/ui/live-preview";
 import History from "@/core/ui/history";
 import type { Section, SectionType } from "@/core/sections";
 import { pagesAct } from "./list";
+import PageAi from "../page-ai";
 import { SectionPicker, SectionSettings, newSection, sectionCaption, useSectionBlocks, useSiteLinks } from "../sections-editor";
 
 interface Page {
@@ -43,6 +44,7 @@ export default function PageForm({ itemId, onApplied, onNew, onChanged }: FormWi
   const [sel, setSel] = useState<number | null>(null);
   const [picker, setPicker] = useState<number | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showAi, setShowAi] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const token = useRef<string | undefined>(undefined);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -184,6 +186,9 @@ export default function PageForm({ itemId, onApplied, onNew, onChanged }: FormWi
       <div className="page-ed-side">
         <div className="page-ed-top">
           <input className={`page-title-in ${err("title") ? "bad" : ""}`} value={p.title} onChange={(e) => set("title", e.target.value)} placeholder={__("Название страницы")} />
+          <button type="button" className={`btn sm ${showAi ? "on" : ""}`} onClick={() => setShowAi(!showAi)}>
+            {__("✦ ИИ")}
+          </button>
           <button type="button" className={`btn sm ${showSettings ? "on" : ""}`} onClick={() => setShowSettings(!showSettings)}>
             {__("⚙ Настройки")}
           </button>
@@ -213,6 +218,14 @@ export default function PageForm({ itemId, onApplied, onNew, onChanged }: FormWi
           </div>
         )}
 
+        {showAi && (
+          <PageAi
+            draft={{ title: p.title, sections: p.sections }}
+            links={links.pages}
+            onDraft={(d) => (setP((x) => ({ ...x, title: d.title, sections: d.sections })), setSel(null), setPicker(null))}
+            onClose={() => setShowAi(false)}
+          />
+        )}
         <div className="sec-list">
           <div className="sec-list-h">{__("Секции страницы")}</div>
           {p.sections.map((s, i) => {

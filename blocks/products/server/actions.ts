@@ -3,6 +3,7 @@ import { sql } from "@/core/db/pg";
 import { defaultCurrency } from "./currency";
 import { publish } from "@/core/bus";
 import { rowToDraft, type ProductRow } from "./types";
+import { batchParse, batchSave } from "./batch";
 
 type Body = Record<string, unknown>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -48,6 +49,11 @@ export const actions = {
     const [currency, categories] = await Promise.all([defaultCurrency(), sql()`select id, name from categories order by name`]);
     return { currency, categories };
   },
+
+  /** Несколько товаров сразу: ИИ раскладывает список по карточкам (ничего не пишет). */
+  batch_parse: batchParse,
+  /** Добавить проверенные человеком карточки. */
+  batch_save: batchSave,
 
   async add_category(body: unknown) {
     const name = String((body as Body)?.name ?? "").trim();

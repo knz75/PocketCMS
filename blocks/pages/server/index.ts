@@ -1,10 +1,11 @@
 import { sql } from "@/core/db/pg";
 import { publish } from "@/core/bus";
 import type { ApplyResult, BlockServer, FieldError } from "@/core/registry/types";
-import { cleanSections, type Section } from "@/core/sections";
+import { cleanSections, HREF, type Section } from "@/core/sections";
 import { putPreview } from "@/core/preview";
 import { loadTr } from "@/core/translate";
-import { siteLang } from "@/core/site/lang";
+import { siteLang, siteLanguages } from "@/core/site/lang";
+import { pageAi } from "@/core/sections/ai";
 
 export type { Section };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -133,6 +134,34 @@ const server: BlockServer = {
       // Секции с ошибками (не выбран раздел, нет заголовка) в предпросмотре всё равно видны, насколько возможно.
       const data = { title: d.title || "Без названия", body: d.body, image_id: d.image_id, sections: cs.sections, slug: d.is_home ? "" : d.slug };
       return { token: putPreview("page", data, b.token) };
+    },
+    /** ИИ для страницы: просьба + текущие секции -> новые секции в редактор (в базу не пишется). */
+    async ai(body: unknown) {
+      const b = (body ?? {}) as { message?: unknown; draft?: unknown; history?: unknown; links?: unknown };
+      const message = String(b.message ?? "").trim().slice(0, 4000);
+      if (!message) throw new Error("Напишите, что сделать со страницей");
+      const d = normalize(b.draft);
+      const decl = await sql()`select id, title, spec ? 'form' as has_form from blocks where kind = 'declarative' and status = 'active' order by title`;
+      const blocks = decl.map((x) => ({ id: x.id as string, title: x.title as string, form: !!x.has_form }));
+      const current = cleanSections(d.sections, blocks.map((x) => x.id), blocks.filter((x) => x.form).map((x) => x.id)).sections;
+      // Куда могут вести кнопки - тот же список, что редактор показывает в выборе ссылки.
+      const pages = (Array.isArray(b.links) ? b.links : [])
+        .slice(0, 60)
+        .map((x) => ({ href: String((x as { href?: unknown })?.href ?? ""), title: String((x as { title?: unknown })?.title ?? "").slice(0, 100) }))
+        .filter((x) => HREF.test(x.href));
+      const history = (Array.isArray(b.history) ? b.history : [])
+        .filter((x): x is { role: "user" | "assistant"; content: string } => !!x && (x.role === "user" || x.role === "assistant") && typeof x.content === "string")
+        .map((x) => ({ role: x.role, content: x.content.slice(0, 1000) }));
+      const r = await pageAi({ message, title: d.title, sections: current, history, language: (await siteLanguages()).main, blocks, pages });
+      if (!r.ok)
+        throw new Error(
+          r.reason === "disabled"
+            ? "ИИ не подключён: настройте его в разделе «ИИ» или собирайте страницу вручную"
+            : r.reason === "quota"
+              ? r.error
+              : "ИИ не смог ответить, попробуйте ещё раз"
+        );
+      return { reply: r.reply, title: r.title, sections: r.sections, errors: r.errors };
     },
     async delete(body: unknown) {
       const id = (body as { id?: string })?.id;

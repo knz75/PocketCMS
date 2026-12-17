@@ -65,7 +65,12 @@ and choose [`examples/demo/orbit-cycles.cmsbackup`](examples/demo). Sign in with
 
 ## AI: optional, bring your own
 
-Everything works by hand without AI. If you want it, connect any of:
+Everything works by hand without AI. With it, you can describe a page and get it built from sections
+(or ask to change one: "add pricing after the banner"), paste a price list and get a product card for each line,
+design a set of linked blocks from a story about your work, restyle the site from a screenshot,
+and translate the site in one click. AI never saves: it fills the editor, you look at the preview and press Save.
+
+Connect any of:
 Gemini (free key), Anthropic, OpenAI, OpenRouter, Groq, DeepSeek, any OpenAI-compatible API,
 or a local model (Ollama, LM Studio) so that no data leaves the machine.
 The CMS tests the model, picks the strictest output format it handles, encrypts the key,
@@ -79,7 +84,7 @@ counts tokens and stops at a monthly limit you set.
   uploaded ones are data (`core/declarative`).
 - `core/capabilities.ts` lists what the CMS can and cannot do. The AI reads it, so it does not promise
   features that are not there.
-- 275 tests (`npm test`), each test file on its own in-memory PostgreSQL.
+- 279 tests (`npm test`), each test file on its own in-memory PostgreSQL.
 
 A note on the source: admin strings are written in Russian inside `__("…")`, like WordPress gettext,
 with English and Polish dictionaries in `core/i18n`. Code comments are in Russian too.
@@ -91,7 +96,7 @@ over a single connection and suits small sites; use your own PostgreSQL for more
 
 ## Status
 
-Early: v1.16.2, a one-person project. Issues and feedback are welcome.
+Early: v1.17, a one-person project. Issues and feedback are welcome.
 Changes by version: [CHANGELOG.md](CHANGELOG.md). Full manual (Russian): [docs/manual.ru.md](docs/manual.ru.md).
 
 ## License

@@ -3,6 +3,7 @@ import { __ } from "@/core/i18n/admin";
 import { useEffect, useState } from "react";
 import type { ListWindowProps } from "@/core/registry/types";
 import { action, money } from "./lib/api";
+import BatchAdd from "./lib/batch";
 
 interface Row {
   id: string;
@@ -22,6 +23,7 @@ export default function ProductList({ blockId, refreshKey, selectedId, onOpen, o
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [batch, setBatch] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -49,10 +51,16 @@ export default function ProductList({ blockId, refreshKey, selectedId, onOpen, o
     <div className="pl">
       <div className="pl-head">
         <strong>{__("Товары")}</strong>
-        <button className="btn" onClick={onNew}>
-          {__("+ Новый товар")}
-        </button>
+        <span className="btns">
+          <button className={`btn ${batch ? "on" : ""}`} onClick={() => setBatch(!batch)}>
+            {__("✦ Несколько сразу")}
+          </button>
+          <button className="btn" onClick={onNew}>
+            {__("+ Новый товар")}
+          </button>
+        </span>
       </div>
+      {batch && <BatchAdd blockId={blockId} onDone={onChanged} onClose={() => setBatch(false)} />}
       {error && <div className="err">{error}</div>}
       {!rows ? (
         <div className="muted">{__("Загрузка…")}</div>
