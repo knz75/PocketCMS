@@ -49,8 +49,8 @@ export async function POST(req: Request) {
     const r = await restoreBackup(buf, req.headers.get("x-backup-password"));
     fs.rmSync(file, { force: true });
     // Сайт только что установлен копией: фоновые задачи стартуют сейчас, а не после перезапуска.
-    (await import("@/core/notify/rules")).startNotifyTimer();
-    (await import("@/core/backup")).startBackupTimer();
+    (await import("@/core/scheduler/tasks")).registerCoreTasks();
+    (await import("@/core/scheduler")).startScheduler();
     return json({ ok: true, ...r });
   } catch (e) {
     if (e instanceof BackupError) return fail(e.message, 422);

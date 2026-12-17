@@ -5,6 +5,7 @@ import type { CanvasNode } from "@/core/canvas";
 import { clientModules } from "@/blocks/_generated/client";
 import { DeclForm, DeclList, DeclMaster } from "@/core/declarative/admin";
 import BlockBuilder from "./builder";
+import History from "@/core/ui/history";
 
 // Окно загруженного блока целиком строит ядро по описанию.
 const DECL_MODS = { list: DeclList, form: DeclForm };
@@ -63,6 +64,7 @@ export default function BlockWindow({
               {__("Изменить блок с ИИ")}
             </button>
           )}
+          {owner && node.declarative && <History kind="block" refId={node.id} label={__("Версии блока")} onRestored={() => window.location.reload()} />}
           {owner && !node.stub && (
             <button className="btn sm" onClick={toggle}>
               {node.status === "active" ? __("Выключить") : __("Включить")}
@@ -169,6 +171,7 @@ function ListFormMaster({ blockId, mods, readOnly }: { blockId: string; mods: Re
           draft={draft}
           draftVersion={draftVersion}
           onNew={() => openItem(null)}
+          onChanged={() => setRefreshKey((k) => k + 1)}
           onApplied={(id: string) => {
             setRefreshKey((k) => k + 1);
             setAppliedVersion((v) => v + 1);

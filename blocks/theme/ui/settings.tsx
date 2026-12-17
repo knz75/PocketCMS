@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CONTACT_KINDS } from "@/core/site/contacts";
 import ImageField from "@/core/ui/image-field";
 import LivePreview from "@/core/ui/live-preview";
+import History from "@/core/ui/history";
 import { FONTS, THEMES, TOKEN_SPEC, isColor, resolveTokens, type ThemeTokens } from "../themes";
 
 interface Config {
@@ -236,9 +237,10 @@ export default function ThemeSettings() {
   const [url, setUrl] = useState<string | null>(null);
   const token = useRef<string | undefined>(undefined);
 
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     act<Config & { contact_options?: string[] }>("get").then(({ contact_options, ...r }) => (setChats(contact_options ?? []), setC(r), setSaved(r)));
-  }, []);
+  }, [reload]);
 
   // Любое изменение -> черновик на сервер -> предпросмотр перерисовывается (с задержкой, чтобы не дёргать на каждый шаг ползунка).
   useEffect(() => {
@@ -342,6 +344,7 @@ export default function ThemeSettings() {
         <div className="theme-ed-save">
           {msg && <div className={msg.ok ? "note" : "err"}>{msg.text}</div>}
           <div className="btns">
+            <History kind="theme" refId="theme" onRestored={() => (setMsg({ ok: true, text: __("Версия возвращена.") }), setReload((n) => n + 1))} />
             {dirty && (
               <button type="button" className="btn" onClick={() => setC(saved)}>
                 {__("Отменить")}

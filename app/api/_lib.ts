@@ -27,7 +27,7 @@ export async function guardAdmin(): Promise<NextResponse | null> {
 }
 
 /** Действия блока, которые только читают данные (доступны наблюдателю). */
-export const READ_ACTIONS = new Set(["spec", "list", "get", "counts", "ref_options", "backlinks", "totals", "section_blocks", "themes", "fonts"]);
+export const READ_ACTIONS = new Set(["spec", "list", "get", "counts", "ref_options", "backlinks", "totals", "section_blocks", "themes", "fonts", "schedule_get"]);
 
 /**
  * Сотрудник с доступом к блоку. write - меняет данные (наблюдателю нельзя).

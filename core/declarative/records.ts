@@ -183,6 +183,9 @@ export async function saveRecord(
   const json = sql().json(data as never);
   let rid: string;
   if (cur) {
+    // Прежнее состояние - в версии (кнопка «Вернуть»).
+    const { remember, whoNow } = await import("../revisions");
+    await remember("record", cur.id, { block: spec.id, data: cur.data, stage: cur.stage, status: cur.status, sort: cur.sort }, await whoNow(opts.extra), { block: spec.id, data, stage, status, sort });
     await sql()`
       update block_records set data = ${json}, status = ${status}, stage = ${stage}, sort = ${sort}, updated_at = now(),
         stage_at = case when stage is distinct from ${stage} then now() else stage_at end
@@ -325,6 +328,8 @@ export async function deleteRecord(spec: BlockSpec, id: string): Promise<{ ok: b
     return { ok: false, error: `Нельзя удалить: на эту запись ссылаются ${list}. Сначала уберите связь в них или удалите их.` };
   }
   const r = await sql()`delete from block_records where block_id = ${spec.id} and id = ${id}`;
+  // Задания по времени для удалённой записи больше не нужны.
+  if (r.count) await sql()`update jobs set status = 'cancelled', done_at = now() where status = 'pending' and key like ${`rec:${spec.id}:${id}:%`}`;
   if (r.count) await publish(`${spec.id}.deleted`, { id });
   return r.count ? { ok: true } : { ok: false, error: "Запись не найдена" };
 }

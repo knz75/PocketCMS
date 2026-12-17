@@ -57,6 +57,33 @@ export function declarativeServer(s: BlockSpec): BlockServer {
       },
       delete: async (b) => deleteRecord(s, str(b, "id")),
       status: async (b) => ({ ok: await setRecordStatus(s, str(b, "id"), str(b, "status") === "draft" ? "draft" : "published") }),
+      /** Показ на сайте по расписанию: когда опубликовать и когда снять. */
+      schedule_get: async (b) => {
+        const { pendingJobs } = await import("../scheduler");
+        const jobs = await pendingJobs(`rec:${s.id}:${str(b, "id")}:`);
+        const at = (k: string) => jobs.find((j) => j.kind === k)?.run_at ?? null;
+        return { publish_at: at("record.publish"), unpublish_at: at("record.unpublish") };
+      },
+      schedule_set: async (b) => {
+        const id = str(b, "id");
+        if (!(await getRecord(s, id))) throw new Error("Запись не найдена");
+        const { schedule, cancelJob } = await import("../scheduler");
+        const errors: { field: string; message: string }[] = [];
+        for (const [field, kind] of [["publish_at", "record.publish"], ["unpublish_at", "record.unpublish"]] as const) {
+          const key = `rec:${s.id}:${id}:${kind}`;
+          const raw = (b as Record<string, unknown>)?.[field];
+          if (!raw) {
+            await cancelJob(key);
+            continue;
+          }
+          const t = new Date(String(raw));
+          if (!Number.isFinite(t.getTime())) errors.push({ field, message: "Неверная дата" });
+          else if (t.getTime() < Date.now() - 60_000) errors.push({ field, message: "Это время уже прошло" });
+          else if (t.getTime() > Date.now() + 2 * 366 * 86400_000) errors.push({ field, message: "Не дальше двух лет" });
+          else await schedule(kind, t, { block: s.id, id }, key);
+        }
+        return errors.length ? { ok: false, errors } : { ok: true };
+      },
     },
     route: async (path): Promise<RouteMatch | null> => {
       if (s.form?.path && path.length === 1 && path[0] === s.form.path) return { title: s.form.title, component: "decl-form", props: { blockId: s.id } };

@@ -18,7 +18,7 @@ interface Info {
   blocks: { id: string; title: string; active: boolean; form: boolean; statuses: { key: string; label: string }[]; fields: { key: string; label: string; type: string; options?: string[] }[] }[];
   events: { key: string; label: string }[];
   actions: { key: string; label: string }[];
-  log: { id: number; status: string; subject: string; channel: string; target: string; attempts: number; error: string | null; created_at: string; rule: string }[];
+  log: { id: number; status: string; subject: string; channel: string; target: string; attempts: number; error: string | null; created_at: string; next_at: string; rule: string }[];
 }
 interface Rule {
   id?: string;
@@ -28,7 +28,7 @@ interface Rule {
   event: string;
   stage: string | null;
   action?: string;
-  params?: { stage?: string; field?: string; value?: string | number | boolean | null; subject?: string; instructions?: string; fields?: string[]; only_empty?: boolean; url?: string };
+  params?: { delay?: number; stage?: string; field?: string; value?: string | number | boolean | null; subject?: string; instructions?: string; fields?: string[]; only_empty?: boolean; url?: string };
   channel: Channel | "webhook" | "action";
   target: string;
   template: string | null;
@@ -40,6 +40,10 @@ async function post<T = { ok: boolean; error?: string }>(body: unknown): Promise
   const res = await fetch("/api/notify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   return res.json().catch(() => ({ ok: false, error: __("Ошибка {0}", { 0: res.status }) }));
 }
+
+/** Задержка правила: минуты -> «через 3 дн.» */
+const DELAYS = [0, 60, 180, 1440, 2880, 4320, 10080, 20160, 43200];
+const delayText = (m: number) => (m % 1440 === 0 ? __("через {0} дн.", { 0: m / 1440 }) : __("через {0} ч", { 0: Math.round(m / 60) }));
 
 const STATUS_RU: Record<string, string> = { pending: "ждёт", sending: "отправляется", sent: "отправлено", failed: "не отправлено", skipped: "пропущено" };
 
@@ -97,6 +101,7 @@ export default function NotifyManager() {
                     {blockTitle(r.block_id)} · {__(info.events.find((e) => e.key === r.event)?.label ?? "")}
                     {r.stage ? ` «${info.blocks.find((b) => b.id === r.block_id)?.statuses.find((s) => s.key === r.stage)?.label ?? r.stage}»` : ""} →{" "}
                     {!r.action || r.action === "notify" ? `${r.channel === "telegram" ? "Telegram" : __("почта")} ${r.target}` : __(info.actions.find((a) => a.key === r.action)?.label ?? r.action)}
+                    {r.params?.delay ? ` · ${delayText(r.params.delay)}` : ""}
                   </div>
                 </td>
                 <td style={{ whiteSpace: "nowrap" }}>
@@ -173,6 +178,7 @@ export default function NotifyManager() {
                   <span className={`stage stage-${n.status === "sent" ? "green" : n.status === "failed" ? "red" : n.status === "skipped" ? "gray" : "yellow"}`}>
                     {__(STATUS_RU[n.status] ?? n.status)}
                     {n.status === "pending" && n.attempts > 0 ? __(" (попытка {0})", { 0: n.attempts + 1 }) : ""}
+                    {n.status === "pending" && new Date(n.next_at).getTime() > Date.now() + 60_000 ? ` · ${new Date(n.next_at).toLocaleString(adminLang(), { dateStyle: "short", timeStyle: "short" })}` : ""}
                   </span>
                   {(n.status === "failed" || n.status === "skipped") && (
                     <button
@@ -506,7 +512,7 @@ function RuleForm({ rule, info, onCancel, onSaved }: { rule: Rule; info: Info; o
       )}
       <label className="field">
         <span>{__("Что сделать")}</span>
-        <select value={action} onChange={(e) => set({ action: e.target.value, params: e.target.value === "ai" ? { only_empty: true, fields: [] } : {}, template: null })}>
+        <select value={action} onChange={(e) => set({ action: e.target.value, params: { ...(e.target.value === "ai" ? { only_empty: true, fields: [] } : {}), ...(r.params?.delay ? { delay: r.params.delay } : {}) }, template: null })}>
           {info.actions.map((a) => (
             <option key={a.key} value={a.key}>
               {__(a.label)}
@@ -516,6 +522,18 @@ function RuleForm({ rule, info, onCancel, onSaved }: { rule: Rule; info: Info; o
         {err("action") && <em className="err-text">{err("action")}</em>}
       </label>
       {action !== "notify" && <ActionParams r={r} block={block} set={set} err={err} />}
+      {r.event !== "date" && r.event !== "stage_age" && (
+        <label className="field">
+          <span>{__("Выполнить")}</span>
+          <select value={String(r.params?.delay ?? 0)} onChange={(e) => set({ params: { ...(r.params ?? {}), delay: Number(e.target.value) || undefined } })}>
+            {DELAYS.map((d) => (
+              <option key={d} value={d}>
+                {d ? delayText(d) : __("сразу")}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {action === "notify" && (
       <div className="row2">
         <label className="field">

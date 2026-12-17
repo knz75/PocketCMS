@@ -165,6 +165,10 @@ async function setOneStatus(id: string, status: BlockRow["status"]) {
 export async function saveDeclarativeBlock(m: Manifest, spec: unknown): Promise<"installed" | "updated"> {
   const cur = await getBlock(m.id);
   if (cur && cur.kind !== "declarative") throw new Error(`Блок «${m.id}» встроен в CMS - его нельзя заменить загрузкой`);
+  if (cur?.spec) {
+    const { remember, whoNow } = await import("../revisions");
+    await remember("block", m.id, cur.spec, await whoNow());
+  }
   await sql()`
     insert into blocks (id, title, manifest, status, config, kind, spec)
     values (${m.id}, ${m.title}, ${sql().json(m as never)}, 'inactive', '{}'::jsonb, 'declarative', ${sql().json(spec as never)})

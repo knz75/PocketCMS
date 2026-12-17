@@ -174,6 +174,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ step: string }
     const [b] = await sql()`select count(*)::int as n from blocks`;
     if (!b.n) return fail("Сначала выберите, какой сайт делаем (шаг 4)", 409);
     await setSetting("install_done", true);
+    await startBackground();
     return json({ ok: true, redirect: "/admin" });
   }
 
@@ -200,6 +201,7 @@ async function restoreStep(req: Request) {
     const r = await restoreBackup(Buffer.from(await f.arrayBuffer()), String(form.get("password") ?? "") || null);
     if (!(await countUsers("admin"))) return fail("В копии нет администратора - это копия незавершённой установки", 422);
     await setSetting("install_done", true);
+    await startBackground();
     return json({ ok: true, ...r, redirect: "/login" });
   } catch (e) {
     if (e instanceof BackupError) return fail(e.message, 422);
@@ -289,4 +291,10 @@ async function themeServer() {
   if (!loader) return null;
   const srv = (await loader()).default;
   return srv.actions?.themes && srv.actions?.save ? srv : null;
+}
+
+/** Сайт только что установлен: фоновая работа (правила, почта, задания) стартует сейчас, а не после перезапуска. */
+async function startBackground() {
+  (await import("@/core/scheduler/tasks")).registerCoreTasks();
+  (await import("@/core/scheduler")).startScheduler();
 }

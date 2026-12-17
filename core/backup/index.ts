@@ -18,7 +18,7 @@ export const BACKUP_EXT = ".cmsbackup";
 const FORMAT = "cms-backup";
 /** Не копируются: входы (после восстановления войти заново), служебные таблицы. Ключи - отдельно. */
 // media_data - содержимое картинок: в копию оно идёт как uploads (файлы), а не таблицей.
-const SKIP = new Set(["sessions", "master_sessions", "schema_migrations", "rules_cursor", "secrets", "media_data"]);
+const SKIP = new Set(["sessions", "master_sessions", "schema_migrations", "rules_cursor", "secrets", "media_data", "task_runs"]);
 const MAX_UPLOADS = 300 * 1024 * 1024;
 export const MAX_BACKUP = 400 * 1024 * 1024;
 
@@ -336,12 +336,4 @@ export async function autoBackupIfDue(): Promise<string | null> {
   return saveCopy("auto");
 }
 
-const g = globalThis as unknown as { __backupTimer?: unknown };
-export function startBackupTimer() {
-  if (g.__backupTimer || process.env.BACKUP_AUTO === "0") return;
-  const run = () => autoBackupIfDue().catch((e) => console.error("[backup]", e));
-  setTimeout(run, 60_000).unref?.();
-  const t = setInterval(run, 3600_000);
-  (t as { unref?: () => void }).unref?.();
-  g.__backupTimer = t;
-}
+

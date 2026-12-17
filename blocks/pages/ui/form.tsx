@@ -3,6 +3,7 @@ import { __ } from "@/core/i18n/admin";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FieldError, FormWindowProps } from "@/core/registry/types";
 import LivePreview from "@/core/ui/live-preview";
+import History from "@/core/ui/history";
 import type { Section, SectionType } from "@/core/sections";
 import { pagesAct } from "./list";
 import { SectionPicker, SectionSettings, newSection, sectionCaption, useSectionBlocks, useSiteLinks } from "../sections-editor";
@@ -33,7 +34,7 @@ function fromDb(x: Page): Page {
  * Редактор страницы как в конструкторах сайтов: слева секции и их настройки,
  * справа живая страница. Клик по секции в предпросмотре открывает её настройки.
  */
-export default function PageForm({ itemId, onApplied, onNew }: FormWindowProps) {
+export default function PageForm({ itemId, onApplied, onNew, onChanged }: FormWindowProps) {
   const [p, setP] = useState<Page>(EMPTY);
   const [saved, setSaved] = useState<string>(JSON.stringify(EMPTY));
   const [errors, setErrors] = useState<FieldError[]>([]);
@@ -51,11 +52,17 @@ export default function PageForm({ itemId, onApplied, onNew }: FormWindowProps) 
 
   const current = useRef<string | null>(null);
   current.current = p.id;
+  const [reload, setReload] = useState(0);
+  const lastReload = useRef(0);
+  const restored = useRef(false);
   useEffect(() => {
     // Только что сохранённая страница уже открыта - не перечитываем (остаются выбранная секция и сообщение).
-    if (itemId && itemId === current.current) return;
+    // После «Вернуть» из истории - перечитываем.
+    if (itemId && itemId === current.current && reload === lastReload.current) return;
+    lastReload.current = reload;
     setErrors([]);
-    setNote(null);
+    setNote(restored.current ? { ok: true, text: __("Версия возвращена.") } : null);
+    restored.current = false;
     setSel(null);
     setPicker(null);
     if (!itemId) {
@@ -71,7 +78,7 @@ export default function PageForm({ itemId, onApplied, onNew }: FormWindowProps) 
           setShowSettings(false);
         })
         .catch((e) => setNote({ ok: false, text: e.message }));
-  }, [itemId]);
+  }, [itemId, reload]);
 
   // Черновик -> предпросмотр.
   useEffect(() => {
@@ -287,6 +294,7 @@ export default function PageForm({ itemId, onApplied, onNew }: FormWindowProps) 
                 {__("Удалить")}
               </button>
             )}
+            {p.id && <History kind="page" refId={p.id} onRestored={() => ((restored.current = true), setReload((n) => n + 1), onChanged?.())} />}
             <span className="spacer" />
             <button type="button" className="btn primary" disabled={busy || (!dirty && !!p.id)} onClick={save}>
               {busy ? __("Сохраняю…") : p.id ? (dirty ? __("Сохранить") : __("Сохранено")) : __("Создать страницу")}

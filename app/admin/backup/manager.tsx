@@ -86,8 +86,25 @@ function Online() {
           {__("Требования: Node.js 22 или новее, от 512 МБ памяти, база PostgreSQL или папка на диске, которая не стирается. Установщик сам проверит сервер и подскажет, чего не хватает. Подробно - в файле docs/install.md.")}
         </p>
         <p className="muted">{__("Дальше сайт правится прямо на хостинге, в его админке. Если что-то меняли на компьютере - перенесите снова копией.")}</p>
+        <TickUrl />
       </div>
     </>
+  );
+}
+
+/** Адрес такта для cron хостинга: там, где сайт засыпает без посетителей, задания по времени всё равно выполнятся. */
+function TickUrl() {
+  const [url, setUrl] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setUrl(`${location.origin}/api/system/tick`), []);
+  return (
+    <div className="tick-url">
+      <span className="muted">{__("Cron хостинга, раз в 5-15 мин:")}</span>
+      <code>{url}</code>
+      <button type="button" className="btn sm" onClick={() => navigator.clipboard?.writeText(url).then(() => setCopied(true))}>
+        {copied ? __("Скопировано") : __("Копировать")}
+      </button>
+    </div>
   );
 }
 

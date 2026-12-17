@@ -39,6 +39,8 @@ export const ACTION_SHORT: Record<RuleAction, string> = {
 export class ActionError extends Error {}
 
 export interface ActionParams {
+  /** Через сколько минут после события выполнить (0 - сразу) */
+  delay?: number;
   stage?: string;
   field?: string;
   value?: string | number | boolean | null;

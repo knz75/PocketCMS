@@ -100,6 +100,9 @@ export async function cleanRule(raw: unknown): Promise<{ ok: true; rule: Omit<Ru
     target = list.join(", ");
   }
   const template = typeof b.template === "string" && b.template.trim() ? b.template.trim().slice(0, 2000) : null;
+  // Не сразу, а через время после события (письмо «как вам ремонт?» через 3 дня после «Готово»). Минуты, до 90 дней.
+  const delay = Math.max(0, Math.min(90 * 24 * 60, Math.trunc(Number((b.params as { delay?: unknown } | undefined)?.delay) || 0)));
+  if (delay && event !== "date" && event !== "stage_age") (params as { delay?: number }).delay = delay;
   if (action === "email_client" && !template) errors.push({ field: "template", message: "Напишите текст письма" });
   const stageLabel = stage ? spec?.statuses?.find((s) => s.key === stage)?.label : null;
   const title =
@@ -159,7 +162,7 @@ export async function setRuleEnabled(id: string, enabled: boolean) {
 /** Последние сообщения - журнал в админке. */
 export async function recentNotifications(limit = 30) {
   return sql()`
-    select n.id, n.status, n.subject, n.channel, n.target, n.attempts, n.error, n.created_at, n.sent_at, r.title as rule
+    select n.id, n.status, n.subject, n.channel, n.target, n.attempts, n.error, n.created_at, n.sent_at, n.next_at, r.title as rule
     from notifications n join rules r on r.id = n.rule_id order by n.id desc limit ${limit}`;
 }
 
@@ -300,8 +303,8 @@ export async function collect(): Promise<number> {
       const over = (n as number) >= PER_HOUR;
       const why = m.skip ?? (over ? `Больше ${PER_HOUR} сообщений за час по этому правилу - лишние пропущены (защита от спама)` : null);
       const res = await sql()`
-        insert into notifications (rule_id, event_id, channel, target, subject, body, status, error)
-        values (${r.id}, ${ev.id}, ${m.channel}, ${m.target}, ${m.subject}, ${m.body}, ${why ? "skipped" : "pending"}, ${why})
+        insert into notifications (rule_id, event_id, channel, target, subject, body, status, error, next_at)
+        values (${r.id}, ${ev.id}, ${m.channel}, ${m.target}, ${m.subject}, ${m.body}, ${why ? "skipped" : "pending"}, ${why}, now() + ${`${r.params?.delay ?? 0} minutes`}::interval)
         on conflict (rule_id, event_id) do nothing returning id`;
       if (res.length && !why) queued++;
     }
@@ -406,40 +409,36 @@ export async function deliver(): Promise<{ sent: number; failed: number }> {
   return { sent, failed };
 }
 
-const g = globalThis as unknown as { __notifyBusy?: boolean; __notifyAgain?: boolean; __notifyTimer?: unknown; __lastRemind?: number };
+const g = globalThis as unknown as { __notifyPass?: Promise<void> | null; __notifyAgain?: boolean };
 
-/** Запустить обработку в фоне (не ждать). Повторный вызов во время работы - ещё один проход после. */
-export function kick() {
-  if (process.env.NOTIFY_AUTO === "0") return;
-  if (g.__notifyBusy) {
+/**
+ * Проход правил: новые события -> очередь -> отправка. Если проход уже идёт - ещё один после него,
+ * и возвращается тот же промис (такт планировщика его дожидается, а не запускает второй).
+ */
+export function rulesPass(): Promise<void> {
+  if (g.__notifyPass) {
     g.__notifyAgain = true;
-    return;
+    return g.__notifyPass;
   }
-  g.__notifyBusy = true;
-  void (async () => {
+  const p = (async () => {
     try {
       do {
         g.__notifyAgain = false;
         await collect();
-        // Напоминания проверяются раз в 10 минут.
-        if (!g.__lastRemind || Date.now() - g.__lastRemind > 10 * 60_000) {
-          g.__lastRemind = Date.now();
-          await remind();
-        }
         await deliver();
       } while (g.__notifyAgain);
     } catch (e) {
       console.error("[notify]", e);
     } finally {
-      g.__notifyBusy = false;
+      g.__notifyPass = null;
     }
   })();
+  g.__notifyPass = p;
+  return p;
 }
 
-/** Раз в 30 секунд: повторы после сбоев и события, записанные без dispatch. */
-export function startNotifyTimer() {
-  if (g.__notifyTimer) return;
-  const t = setInterval(kick, 30_000);
-  (t as { unref?: () => void }).unref?.();
-  g.__notifyTimer = t;
+/** Запустить проход в фоне сразу после события (не ждать). Повторы и напоминания - в такте планировщика. */
+export function kick() {
+  if (process.env.NOTIFY_AUTO === "0") return;
+  void rulesPass();
 }

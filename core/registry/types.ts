@@ -147,6 +147,8 @@ export interface FormWindowProps {
   draftVersion: number;
   onApplied: (id: string) => void;
   onNew: () => void;
+  /** Запись изменилась не сохранением формы (например, возврат версии): обновить список, форму не трогать. */
+  onChanged?: () => void;
 }
 
 export interface MasterWindowProps {

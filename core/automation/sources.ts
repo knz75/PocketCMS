@@ -288,18 +288,3 @@ export async function pollSources(onlyId?: string): Promise<{ added: number; err
   return { added, error };
 }
 
-const g = globalThis as unknown as { __srcTimer?: ReturnType<typeof setInterval>; __srcBusy?: boolean };
-
-/** Раз в 2 минуты - проверить почту. */
-export function startSourcesTimer() {
-  if (g.__srcTimer) return;
-  const t = setInterval(() => {
-    if (g.__srcBusy) return;
-    g.__srcBusy = true;
-    pollSources()
-      .catch((e) => console.error("[sources]", e))
-      .finally(() => (g.__srcBusy = false));
-  }, 120_000);
-  (t as { unref?: () => void }).unref?.();
-  g.__srcTimer = t;
-}

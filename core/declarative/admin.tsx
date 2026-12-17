@@ -5,6 +5,7 @@ import type { FieldError, FormWindowProps, ListWindowProps, MasterWindowProps } 
 import ImageField from "../ui/image-field";
 import FileField from "../ui/file-field";
 import { AttachBar, useAttachments } from "../ui/attach";
+import History from "../ui/history";
 import PayBox from "../payments/pay-box";
 import { statusColor, type BlockSpec, type SpecField } from "./spec";
 
@@ -258,7 +259,15 @@ type Values = Record<string, string | number | boolean | null>;
 
 const emptyValues = (s: BlockSpec): Values => Object.fromEntries(s.fields.map((f) => [f.key, f.type === "checkbox" ? false : null]));
 
-export function DeclForm({ blockId, itemId, draft, draftVersion, onApplied, onNew }: FormWindowProps) {
+/** ISO -> значение поля datetime-local (по часам компьютера) и обратно. */
+const toLocal = (iso: string | null) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+const fromLocal = (v: string) => (v ? new Date(v).toISOString() : null);
+
+export function DeclForm({ blockId, itemId, draft, draftVersion, onApplied, onNew, onChanged }: FormWindowProps) {
   const sp = useSpec(blockId);
   const s = sp?.spec;
   const [v, setV] = useState<Values>({});
@@ -270,13 +279,28 @@ export function DeclForm({ blockId, itemId, draft, draftVersion, onApplied, onNe
   const [errors, setErrors] = useState<FieldError[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // Показ на сайте по расписанию (время - в поле datetime-local, по часам компьютера).
+  const [sched, setSched] = useState<{ publish_at: string; unpublish_at: string }>({ publish_at: "", unpublish_at: "" });
+  const [schedOpen, setSchedOpen] = useState(false);
+  const [reload, setReload] = useState(0);
+  const restored = useRef(false);
 
   useEffect(() => {
     if (!s) return;
     setErrors([]);
-    setNote(null);
+    setNote(restored.current ? __("Версия возвращена.") : null);
+    restored.current = false;
     setLinks([]);
     setTotals([]);
+    setSched({ publish_at: "", unpublish_at: "" });
+    setSchedOpen(false);
+    if (itemId && s.site)
+      act<{ publish_at: string | null; unpublish_at: string | null }>(blockId, "schedule_get", { id: itemId })
+        .then((r) => {
+          setSched({ publish_at: toLocal(r.publish_at), unpublish_at: toLocal(r.unpublish_at) });
+          setSchedOpen(!!(r.publish_at || r.unpublish_at));
+        })
+        .catch(() => {});
     if (!itemId) {
       setV(emptyValues(s));
       setStatus("published");
@@ -288,7 +312,7 @@ export function DeclForm({ blockId, itemId, draft, draftVersion, onApplied, onNe
       .catch((e) => setNote(e.message));
     act<typeof links>(blockId, "backlinks", { id: itemId }).then(setLinks).catch(() => setLinks([]));
     if (s.totals?.length) act<typeof totals>(blockId, "totals", { id: itemId }).then(setTotals).catch(() => setTotals([]));
-  }, [itemId, s, blockId]);
+  }, [itemId, s, blockId, reload]);
 
   // Варианты для полей-связей (записи связанных блоков). Обновляются вместе со списком.
   useEffect(() => {
@@ -323,8 +347,18 @@ export function DeclForm({ blockId, itemId, draft, draftVersion, onApplied, onNe
         return;
       }
       setErrors([]);
+      if (s!.site && (schedOpen || sched.publish_at || sched.unpublish_at)) {
+        const sr = await act<{ ok: boolean; errors?: FieldError[] }>(blockId, "schedule_set", { id: r.id, publish_at: fromLocal(sched.publish_at), unpublish_at: fromLocal(sched.unpublish_at) });
+        if (!sr.ok) {
+          setErrors(sr.errors ?? []);
+          if (!itemId) onApplied(r.id!);
+          return;
+        }
+      }
       // Новая запись сохранена - форма снова пустая, для следующей.
       if (!itemId) {
+        setSched({ publish_at: "", unpublish_at: "" });
+        setSchedOpen(false);
         setV(emptyValues(s!));
         setStatus("published");
         setStage(s!.statuses?.[0]?.key ?? null);
@@ -369,6 +403,33 @@ export function DeclForm({ blockId, itemId, draft, draftVersion, onApplied, onNe
         <input type="checkbox" checked={status === "draft"} onChange={(e) => setStatus(e.target.checked ? "draft" : "published")} />{" "}{__("Черновик (на сайте не видна)")}
       </label>
       )}
+      {s.site && !schedOpen && (
+        <button type="button" className="link-btn small" onClick={() => setSchedOpen(true)}>
+          {__("По расписанию…")}
+        </button>
+      )}
+      {s.site && schedOpen && (
+        <div className="sched">
+            <label className={`field ${err("publish_at") ? "has-err" : ""}`}>
+              <span>{__("Показать на сайте")}</span>
+              <input
+                type="datetime-local"
+                value={sched.publish_at}
+                onChange={(e) => {
+                  setSched({ ...sched, publish_at: e.target.value });
+                  // Покажется в срок - до срока не видна.
+                  if (e.target.value) setStatus("draft");
+                }}
+              />
+              {err("publish_at") && <em>{err("publish_at")}</em>}
+            </label>
+            <label className={`field ${err("unpublish_at") ? "has-err" : ""}`}>
+              <span>{__("Убрать с сайта")}</span>
+              <input type="datetime-local" value={sched.unpublish_at} onChange={(e) => setSched({ ...sched, unpublish_at: e.target.value })} />
+              {err("unpublish_at") && <em>{err("unpublish_at")}</em>}
+            </label>
+        </div>
+      )}
       {err("_") && <div className="err">{err("_")}</div>}
       {note && <p className="muted">{note}</p>}
       <div className="btns">
@@ -379,6 +440,18 @@ export function DeclForm({ blockId, itemId, draft, draftVersion, onApplied, onNe
           <button type="button" className="btn danger" onClick={remove}>
             {__("Удалить")}
           </button>
+        )}
+        {itemId && (
+          <History
+            kind="record"
+            refId={itemId}
+            block={blockId}
+            onRestored={() => {
+              restored.current = true;
+              setReload((n) => n + 1);
+              onChanged?.();
+            }}
+          />
         )}
       </div>
       {totals.length > 0 && (

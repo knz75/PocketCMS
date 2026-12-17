@@ -1,5 +1,6 @@
-import { listBlocks, saveDeclarativeBlock, scanManifests } from "@/core/registry";
-import { checkSpec, specPaths, specToManifest, type BlockSpec } from "@/core/declarative/spec";
+import { saveDeclarativeBlock } from "@/core/registry";
+import { specToManifest } from "@/core/declarative/spec";
+import { checkUpload } from "@/core/declarative/upload";
 import { fail, guardAdmin, json } from "../../_lib";
 
 export const runtime = "nodejs";
@@ -22,15 +23,7 @@ export async function POST(req: Request) {
   } catch {
     return fail("Это не файл блока: нужен block.json (текст в формате JSON)");
   }
-  const id = (raw as { id?: unknown })?.id;
-  const all = await listBlocks();
-  const builtIn = [...new Set([...all.filter((b) => b.kind !== "declarative").map((b) => b.id), ...(await scanManifests()).map((m) => m.id)])];
-  const takenPaths = all
-    .filter((b) => b.kind === "declarative" && b.id !== id)
-    .flatMap((b) => (b.spec ? specPaths(b.spec as BlockSpec) : []));
-  const knownBlocks = all.filter((b) => b.kind === "declarative").map((b) => b.id);
-  const specs = Object.fromEntries(all.filter((b) => b.kind === "declarative" && b.spec).map((b) => [b.id, b.spec as BlockSpec]));
-  const res = checkSpec(raw, { takenIds: builtIn, takenPaths, knownBlocks, specs });
+  const res = await checkUpload(raw);
   if (!res.ok) return json({ ok: false, errors: res.errors }, 422);
   try {
     const result = await saveDeclarativeBlock(specToManifest(res.spec), res.spec);

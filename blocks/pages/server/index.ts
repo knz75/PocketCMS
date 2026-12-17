@@ -75,6 +75,13 @@ async function apply(body: unknown): Promise<ApplyResult> {
   }
   if (errors.length) return { ok: false, errors };
 
+  if (d.id) {
+    const [prev] = await sql()`select title, slug, body, image_id, is_home, in_menu, sort, status, sections from pages where id = ${d.id}`;
+    if (prev) {
+      const { remember, whoNow } = await import("@/core/revisions");
+      await remember("page", d.id, prev, await whoNow(), { title: d.title, slug: d.slug, body: d.body, image_id: d.image_id, is_home: d.is_home, in_menu: d.in_menu, sort: d.sort, status: d.status, sections: cs.sections });
+    }
+  }
   const id = await sql().begin(async (tx) => {
     // Прежняя главная перестаёт быть главной и уходит из меню: её пункт вёл на «/», а теперь там другая страница.
     if (d.is_home) await tx`update pages set is_home = false, in_menu = false where is_home and id is distinct from ${d.id}::uuid`;

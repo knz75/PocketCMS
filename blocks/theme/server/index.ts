@@ -101,6 +101,8 @@ const server: BlockServer = {
     async save(body: unknown) {
       const c = normalize(body);
       if (typeof c === "string") throw new Error(c);
+      const { remember, whoNow } = await import("@/core/revisions");
+      await remember("theme", BLOCK_ID, readConfig((await getBlock(BLOCK_ID))?.config), await whoNow(), readConfig({ ...c }));
       await setBlockConfig(BLOCK_ID, { ...c });
       await publish("theme.updated", { theme: c.theme });
       return { ok: true };
