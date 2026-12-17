@@ -18,7 +18,7 @@ export const BACKUP_EXT = ".cmsbackup";
 const FORMAT = "cms-backup";
 /** Не копируются: входы (после восстановления войти заново), служебные таблицы. Ключи - отдельно. */
 // media_data - содержимое картинок: в копию оно идёт как uploads (файлы), а не таблицей.
-const SKIP = new Set(["sessions", "master_sessions", "schema_migrations", "rules_cursor", "secrets", "media_data", "task_runs"]);
+const SKIP = new Set(["sessions", "master_sessions", "schema_migrations", "rules_cursor", "secrets", "media_data", "task_runs", "rate_hits"]);
 const MAX_UPLOADS = 300 * 1024 * 1024;
 export const MAX_BACKUP = 400 * 1024 * 1024;
 

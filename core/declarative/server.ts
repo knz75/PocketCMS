@@ -17,7 +17,7 @@ export const specOf = (b: BlockRow): BlockSpec | null => (b.kind === "declarativ
 export function declarativeServer(s: BlockSpec): BlockServer {
   const str = (b: unknown, k: string) => String((b as Record<string, unknown>)?.[k] ?? "");
   return {
-    apply: (body) => saveRecord(s, (body ?? {}) as Record<string, unknown>),
+    apply: (body, ctx) => saveRecord(s, (body ?? {}) as Record<string, unknown>, { actor: ctx?.user }),
     master: (body) => declarativeMaster(s, body),
     actions: {
       /** Описание для админки: поля формы, подписи. */

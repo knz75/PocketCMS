@@ -114,13 +114,15 @@ describe("файлы", () => {
   });
 
   it("копия сайта переносит файлы", async () => {
-    const f = await saveFile(xlsx([["a"], ["b"]]), "t.xlsx");
+    // Один и тот же буфер: в xlsx записано время создания, второй вызов может дать другие байты.
+    const bytes = xlsx([["a"], ["b"]]);
+    const f = await saveFile(bytes, "t.xlsx");
     const copy = await createBackup();
     await sql()`delete from files`;
     await restoreBackup(copy);
     const back = await readFile(f.id);
     expect(back?.name).toBe("t.xlsx");
-    expect(back?.data.equals(xlsx([["a"], ["b"]]))).toBe(true);
+    expect(back?.data.equals(bytes)).toBe(true);
   });
 });
 

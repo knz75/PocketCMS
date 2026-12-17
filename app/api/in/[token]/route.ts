@@ -3,6 +3,7 @@ import { ingest, sourceByToken, type Incoming } from "@/core/automation";
 import { dispatch } from "@/core/bus";
 import { serverModules } from "@/blocks/_generated/server";
 import { limiter } from "@/core/http/limit";
+import { BodyTooLarge, readForm, readText } from "@/core/http/body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,21 +22,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
   const src = await sourceByToken(token);
   if (!src) return no("Not found", 404);
   if (!src.enabled) return no("Disabled", 403);
-  if (perToken.blocked(src.id)) return no("Too many requests", 429);
-  perToken.hit(src.id);
-  if (Number(req.headers.get("content-length") ?? 0) > MAX) return no("Too large", 413);
+  if (await perToken.take(src.id)) return no("Too many requests", 429);
   const type = req.headers.get("content-type") ?? "";
   const it: Incoming = { values: {}, files: [] };
   try {
     if (type.includes("multipart/form-data") || type.includes("application/x-www-form-urlencoded")) {
-      const form = await req.formData();
+      const form = await readForm(req, MAX);
+      if (!form) return no("Bad form", 400);
       for (const [k, v] of form.entries()) {
         if (typeof v === "string") it.values[k] = v;
         else if (v.size) it.files!.push({ name: v.name, bytes: Buffer.from(await v.arrayBuffer()) });
       }
     } else {
-      const text = await req.text();
-      if (text.length > MAX) return no("Too large", 413);
+      const text = await readText(req, MAX);
       const body = JSON.parse(text || "{}");
       if (!body || typeof body !== "object" || Array.isArray(body)) return no("JSON object expected", 400);
       for (const [k, v] of Object.entries(body as Record<string, unknown>)) {
@@ -45,7 +44,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
         } else it.values[k] = v;
       }
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof BodyTooLarge) return no("Too large", 413);
     return no("Bad request body", 400);
   }
   if (!Object.keys(it.values).length && !it.files!.length) return no("Empty", 400);

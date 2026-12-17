@@ -1,5 +1,5 @@
 import { currentStaff } from "@/core/auth";
-import { isPublicFile, readFile } from "@/core/files";
+import { isPublicFile, readFile, staffCanSeeFile } from "@/core/files";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +12,9 @@ export const dynamic = "force-dynamic";
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const f = await readFile(id);
-  const allowed = f && ((await currentStaff().catch(() => null)) || (await isPublicFile(id)));
+  // Открытый файл сайта - всем; иначе сотруднику с доступом к блоку, где файл стоит.
+  const staff = f ? await currentStaff().catch(() => null) : null;
+  const allowed = f && ((await isPublicFile(id)) || (staff && (await staffCanSeeFile(staff, id))));
   if (!f || !allowed) return new Response("Not Found", { status: 404 });
   const ascii = f.name.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "");
   return new Response(new Uint8Array(f.data), {

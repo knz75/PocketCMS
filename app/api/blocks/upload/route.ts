@@ -2,6 +2,7 @@ import { saveDeclarativeBlock } from "@/core/registry";
 import { specToManifest } from "@/core/declarative/spec";
 import { checkUpload } from "@/core/declarative/upload";
 import { fail, guardAdmin, json } from "../../_lib";
+import { readText } from "@/core/http/body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,8 +16,8 @@ const MAX = 200 * 1024;
 export async function POST(req: Request) {
   const denied = await guardAdmin();
   if (denied) return denied;
-  const text = await req.text();
-  if (text.length > MAX) return fail("Файл блока слишком большой (больше 200 КБ)", 413);
+  const text = await readText(req, MAX).catch(() => null);
+  if (text === null) return fail("Файл блока слишком большой (больше 200 КБ)", 413);
   let raw: unknown;
   try {
     raw = JSON.parse(text);

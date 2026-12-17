@@ -1,4 +1,5 @@
 import "server-only";
+import { canUseBlock, type AuthUser } from "../auth";
 import { sql } from "../db/pg";
 
 /**
@@ -63,10 +64,10 @@ export function checkFile(bytes: Buffer, name: string): { name: string; mime: st
   return { name: n, mime: kind.mime, ext };
 }
 
-export async function saveFile(bytes: Buffer, name: string, source: FileSource = "admin"): Promise<FileInfo> {
+export async function saveFile(bytes: Buffer, name: string, source: FileSource = "admin", uploadedBy: string | null = null): Promise<FileInfo> {
   const c = checkFile(bytes, name);
   const [r] = await sql()`
-    insert into files (name, mime, size, data, source) values (${c.name}, ${c.mime}, ${bytes.length}, ${bytes}, ${source})
+    insert into files (name, mime, size, data, source, uploaded_by) values (${c.name}, ${c.mime}, ${bytes.length}, ${bytes}, ${source}, ${uploadedBy})
     returning id`;
   return { id: r.id as string, name: c.name, size: bytes.length, mime: c.mime };
 }
@@ -105,6 +106,27 @@ export async function isPublicFile(id: string): Promise<boolean> {
     }
   }
   return false;
+}
+
+/** Блоки, в записях которых стоит файл. */
+export async function fileBlocks(id: string): Promise<string[]> {
+  if (!UUID.test(id)) return [];
+  const rows = await sql()`
+    select distinct r.block_id from block_records r
+    where exists (select 1 from jsonb_each_text(r.data) e where e.value = ${id})`;
+  return rows.map((r) => r.block_id as string);
+}
+
+/**
+ * Может ли сотрудник открыть файл: как и записи - только из блоков, к которым у него есть доступ.
+ * Файл ещё не в записи (только что загружен в форму) - видит тот, кто загрузил. Владелец - всё.
+ */
+export async function staffCanSeeFile(u: AuthUser, id: string): Promise<boolean> {
+  if (u.role === "admin") return true;
+  const blocks = await fileBlocks(id);
+  if (blocks.length) return blocks.some((b) => canUseBlock(u, b, false));
+  const [f] = await sql()`select uploaded_by from files where id = ${id}`;
+  return !!f && f.uploaded_by === u.id;
 }
 
 /** Файлы, которые посетитель загрузил в форму, но заявку не отправил, - удалить через сутки. */

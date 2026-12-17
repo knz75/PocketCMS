@@ -70,7 +70,8 @@ export type ApplyResult =
 /** Серверная часть блока (blocks/<id>/server/index.ts). */
 export interface BlockServer {
   master?: (body: unknown) => Promise<unknown>;
-  apply?: (body: unknown) => Promise<ApplyResult>;
+  /** ctx.user - сотрудник, который сохраняет (для проверок прав внутри данных, например файлов). */
+  apply?: (body: unknown, ctx?: { user?: import("../auth").AuthUser }) => Promise<ApplyResult>;
   /** Именованные действия UI блока: /api/blocks/<id>/action/<name> */
   actions?: Record<string, (body: unknown) => Promise<unknown>>;
   /** Обработчики событий, на которые подписан блок (manifest.subscribes). */

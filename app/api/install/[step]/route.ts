@@ -16,6 +16,7 @@ import { llmOp } from "@/core/llm/ops";
 import { checkEnvironment } from "@/core/system/env-check";
 import { BackupError, MAX_BACKUP, restoreBackup } from "@/core/backup";
 import { fail, json, notFound, readJson } from "../../_lib";
+import { BodyTooLarge, readForm } from "@/core/http/body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -193,10 +194,10 @@ async function restoreStep(req: Request) {
   }
   if ((await countUsers("admin")) > 0) return fail("Администратор уже создан - копию можно восстановить в админке", 409);
   if (!(req.headers.get("content-type") ?? "").startsWith("multipart/form-data")) return fail("Выберите файл копии");
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_BACKUP) return fail("Файл слишком большой", 413);
-  const form = await req.formData();
-  const f = form.get("file");
-  if (!(f instanceof File)) return fail("Выберите файл копии");
+  const form = await readForm(req, MAX_BACKUP + 64 * 1024).catch((e) => (e instanceof BodyTooLarge ? "big" : null));
+  if (form === "big") return fail("Файл слишком большой", 413);
+  const f = form?.get("file");
+  if (!form || !(f instanceof File)) return fail("Выберите файл копии");
   try {
     const r = await restoreBackup(Buffer.from(await f.arrayBuffer()), String(form.get("password") ?? "") || null);
     if (!(await countUsers("admin"))) return fail("В копии нет администратора - это копия незавершённой установки", 422);

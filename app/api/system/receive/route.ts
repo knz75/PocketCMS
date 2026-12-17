@@ -5,6 +5,7 @@ import { dataDir } from "@/core/db/config";
 import { migrate } from "@/core/migrations/runner";
 import { BackupError, MAX_BACKUP, restoreBackup } from "@/core/backup";
 import { fail, json } from "../../_lib";
+import { readBody } from "@/core/http/body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,9 +41,9 @@ export async function POST(req: Request) {
   const got = crypto.createHash("sha256").update(token).digest();
   const want = Buffer.from(hash, "hex");
   if (want.length !== got.length || !crypto.timingSafeEqual(got, want)) return fail("Not Found", 404);
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_BACKUP) return fail("Слишком большой файл", 413);
 
-  const buf = Buffer.from(await req.arrayBuffer());
+  const buf = await readBody(req, MAX_BACKUP).catch(() => null);
+  if (!buf) return fail("Слишком большой файл", 413);
   const m = await migrate();
   if (!m.ok) return fail("База на сервере не готова: " + m.error, 500);
   try {

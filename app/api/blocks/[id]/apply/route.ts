@@ -15,7 +15,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (server instanceof NextResponse) return server;
   if (!server.apply) return fail("У блока нет apply", 404);
   try {
-    const res = await server.apply(await readJson(req));
+    const res = await server.apply(await readJson(req), { user });
     if (res.ok) await dispatch(serverModules);
     return json(res, res.ok ? 200 : 422);
   } catch (e) {

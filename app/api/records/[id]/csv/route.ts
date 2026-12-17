@@ -7,6 +7,7 @@ import { suggestMapping } from "@/core/declarative/import-ai";
 import { dispatch } from "@/core/bus";
 import { serverModules } from "@/blocks/_generated/server";
 import { fail, guardBlock, json, readJson } from "../../../_lib";
+import { JSON_MAX_ATTACH } from "@/core/http/body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (u instanceof NextResponse) return u;
   const s = await specOf(id);
   if (!s) return fail("Блок не найден", 404);
-  const b = await readJson(req);
+  const b = await readJson(req, JSON_MAX_ATTACH);
   const bytes = Buffer.from(String(b.file ?? ""), "base64");
   if (!bytes.length) return fail("Выберите файл таблицы");
   if (bytes.length > MAX_CSV_BYTES) return fail("Файл больше 5 МБ", 413);

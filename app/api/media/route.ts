@@ -1,6 +1,7 @@
 import { saveUpload, MAX_UPLOAD, mediaUrls } from "@/core/media";
 import { NextResponse } from "next/server";
 import { fail, guardStaff, json } from "../_lib";
+import { readForm } from "@/core/http/body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,13 +10,13 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const user = await guardStaff(true);
   if (user instanceof NextResponse) return user;
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_UPLOAD + 64 * 1024) return fail("Файл больше 8 МБ", 413);
-  let form: FormData;
+  let form: FormData | null;
   try {
-    form = await req.formData();
+    form = await readForm(req, MAX_UPLOAD + 64 * 1024);
   } catch {
-    return fail("Ожидается файл");
+    return fail("Файл больше 8 МБ", 413);
   }
+  if (!form) return fail("Ожидается файл");
   const f = form.get("file");
   if (!(f instanceof File)) return fail("Ожидается файл");
   try {

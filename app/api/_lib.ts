@@ -5,14 +5,20 @@ import { isInstalled } from "@/core/db/settings";
 import { getBlock } from "@/core/registry";
 import { serverFor } from "@/app/_blocks";
 import type { BlockServer } from "@/core/registry/types";
+import { JSON_MAX, readText } from "@/core/http/body";
 
 export const json = (data: unknown, status = 200) => NextResponse.json(data, { status });
 export const fail = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
 export const notFound = () => new NextResponse("Not Found", { status: 404 });
 
-export async function readJson(req: Request): Promise<Record<string, unknown>> {
+/**
+ * JSON из запроса. Размер считается по полученным байтам (max, по умолчанию 2 МБ; чатам с ИИ -
+ * больше, там вложения): больше - BodyTooLarge. Неверный JSON - пустой объект.
+ */
+export async function readJson(req: Request, max = JSON_MAX): Promise<Record<string, unknown>> {
+  const text = await readText(req, max);
   try {
-    const b = await req.json();
+    const b = JSON.parse(text);
     return b && typeof b === "object" ? b : {};
   } catch {
     return {};

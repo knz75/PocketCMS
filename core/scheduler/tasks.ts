@@ -49,6 +49,7 @@ export function registerCoreTasks() {
   });
   every("cleanup", 6 * 3600_000, async () => {
     await (await import("../files")).cleanupOrphans();
+    await (await import("../http/limit")).pruneRateHits();
     await sql()`delete from jobs where status in ('done', 'cancelled', 'failed') and coalesce(done_at, created_at) < now() - interval '90 days'`;
   });
 }

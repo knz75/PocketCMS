@@ -105,13 +105,35 @@ async function checkImages(spec: BlockSpec, data: RecordData): Promise<FieldErro
   return ids.filter(([, id]) => !found.has(id)).map(([key]) => ({ field: key, message: "Картинка не найдена - загрузите заново" }));
 }
 
-/** Файлы должны быть загружены. */
-async function checkFiles(spec: BlockSpec, data: RecordData): Promise<FieldError[]> {
-  const ids = spec.fields.filter((f) => f.type === "file" && data[f.key]).map((f) => [f.key, String(data[f.key])] as const);
+/**
+ * Файлы должны быть загружены - и тем, кто сохраняет: чужой id файла (из блока, к которому нет
+ * доступа) в своё поле не подставить, иначе через свою запись открылся бы чужой файл.
+ *  - значение не менялось - можно;
+ *  - сотрудник: владелец - любой файл, остальные - свой только что загруженный (ещё не в записи);
+ *  - посетитель (форма сайта): только файл, загруженный через форму и ещё не в записи;
+ *  - ядро (правила, почта, вебхук, возврат версии) - без ограничений.
+ */
+async function checkFiles(spec: BlockSpec, data: RecordData, cur: RecordData | null = null, actor: Actor = null): Promise<FieldError[]> {
+  const ids = spec.fields.filter((f) => f.type === "file" && data[f.key] && data[f.key] !== cur?.[f.key]).map((f) => [f.key, String(data[f.key])] as const);
   if (!ids.length) return [];
-  const found = new Set((await sql()`select id::text from files where id = any(${ids.map((x) => x[1])}::uuid[])`).map((r) => r.id as string));
-  return ids.filter(([, id]) => !found.has(id)).map(([key]) => ({ field: key, message: "Файл не найден - загрузите заново" }));
+  const rows = await sql()`
+    select f.id::text, f.source, f.uploaded_by::text,
+      exists (select 1 from block_records r, jsonb_each_text(r.data) e where e.value = f.id::text) as attached
+    from files f where f.id = any(${ids.map((x) => x[1])}::uuid[])`;
+  const ok = new Set(
+    rows
+      .filter((r) => {
+        if (!actor) return true;
+        if (actor === "visitor") return r.source === "site" && !r.attached;
+        return actor.role === "admin" || (!r.attached && r.uploaded_by === actor.id);
+      })
+      .map((r) => r.id as string)
+  );
+  return ids.filter(([, id]) => !ok.has(id)).map(([key]) => ({ field: key, message: "Файл не найден - загрузите заново" }));
 }
+
+/** Кто сохраняет запись: сотрудник, посетитель сайта или само ядро (null). */
+type Actor = import("../auth").AuthUser | "visitor" | null | undefined;
 
 /** Поля-связи должны указывать на существующие записи своего блока. */
 async function checkRefs(spec: BlockSpec, data: RecordData): Promise<FieldError[]> {
@@ -166,7 +188,13 @@ async function freeSlug(spec: BlockSpec, base: string, exceptId: string | null):
 export async function saveRecord(
   spec: BlockSpec,
   body: { id?: unknown; data?: unknown; status?: unknown; sort?: unknown; stage?: unknown },
-  opts: { quiet?: boolean; /** Добавить в события: откуда запись (source: mail) или что её изменило (by_rule) */ extra?: Record<string, unknown> } = {}
+  opts: {
+    quiet?: boolean;
+    /** Добавить в события: откуда запись (source: mail) или что её изменило (by_rule) */
+    extra?: Record<string, unknown>;
+    /** Сотрудник, который сохраняет из админки (проверка файлов); без него - ядро */
+    actor?: import("../auth").AuthUser;
+  } = {}
 ): Promise<{ ok: true; id: string; event: { type: string; payload: Record<string, unknown> } } | { ok: false; errors: FieldError[] }> {
   const id = typeof body.id === "string" && body.id ? body.id : null;
   const cur = id ? await getRecord(spec, id) : null;
@@ -174,7 +202,7 @@ export async function saveRecord(
   const { data, errors } = cleanData(spec, body.data);
   const st = pickStage(spec, body.stage, cur?.stage ?? null);
   if (st.error) errors.push({ field: "_stage", message: st.error });
-  if (!errors.length) errors.push(...(await checkImages(spec, data)), ...(await checkFiles(spec, data)), ...(await checkRefs(spec, data)));
+  if (!errors.length) errors.push(...(await checkImages(spec, data)), ...(await checkFiles(spec, data, cur?.data ?? null, opts.actor ?? null)), ...(await checkRefs(spec, data)));
   if (errors.length) return { ok: false, errors };
   const stage = st.stage;
 
@@ -356,7 +384,7 @@ export async function submitForm(
   const { data, errors } = cleanData(spec, only, M);
   const visible = errors.filter((e) => spec.form!.fields.includes(e.field));
   if (spec.form.consent && src._consent !== true) visible.push({ field: "_consent", message: M.consent });
-  if (!visible.length) visible.push(...(await checkFiles(spec, data)).filter((e) => spec.form!.fields.includes(e.field)));
+  if (!visible.length) visible.push(...(await checkFiles(spec, data, null, "visitor")).filter((e) => spec.form!.fields.includes(e.field)));
   if (visible.length) return { ok: false, errors: visible };
   const stage = spec.statuses?.[0]?.key ?? null;
   const slug = await freeSlug(spec, slugify(String(data[spec.title_field] ?? "")) || "zayavka", null);

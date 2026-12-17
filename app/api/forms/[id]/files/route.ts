@@ -4,6 +4,7 @@ import { isInstalled } from "@/core/db/settings";
 import { FileError, MAX_FILE, saveFile } from "@/core/files";
 import { clientIp, limiter } from "@/core/http/limit";
 import { fail, json } from "../../../_lib";
+import { BodyTooLarge, readForm } from "@/core/http/body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,11 +21,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const hasFile = spec?.form?.fields.some((k) => spec.fields.find((f) => f.key === k)?.type === "file");
   if (!spec || !hasFile) return fail("Форма не найдена", 404);
   const ip = clientIp(req);
-  if (uploads.blocked(ip)) return fail("Слишком много файлов. Попробуйте через несколько минут.", 429);
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_FILE + 64 * 1024) return fail("Файл больше 10 МБ", 413);
-  const f = (await req.formData().catch(() => null))?.get("file");
+  if (await uploads.take(ip)) return fail("Слишком много файлов. Попробуйте через несколько минут.", 429);
+  const form = await readForm(req, MAX_FILE + 64 * 1024).catch((e) => (e instanceof BodyTooLarge ? "big" : null));
+  if (form === "big") return fail("Файл больше 10 МБ", 413);
+  const f = form?.get("file");
   if (!(f instanceof File)) return fail("Ожидается файл");
-  uploads.hit(ip);
   try {
     const r = await saveFile(Buffer.from(await f.arrayBuffer()), f.name, "site");
     return json({ id: r.id, name: r.name, size: r.size });

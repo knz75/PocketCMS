@@ -6,6 +6,7 @@ import { getBlock, listBlocks, scanManifests } from "@/core/registry";
 import { blockInfo, buildBlock } from "@/core/declarative/builder";
 import { specPaths, type BlockSpec } from "@/core/declarative/spec";
 import { fail, guardAdmin, json, readJson } from "../../_lib";
+import { JSON_MAX_ATTACH } from "@/core/http/body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const denied = await guardAdmin();
   if (denied) return denied;
-  const b = await readJson(req);
+  const b = await readJson(req, JSON_MAX_ATTACH);
   const files = decodeAttachments(b.attachments);
   const message = String(b.message ?? "").trim() || (files.length ? "Сделай блок по вложению." : "");
   if (!message) return fail("Опишите блок словами");
