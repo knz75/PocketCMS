@@ -24,9 +24,16 @@ async function specFor(kind: RevKind, block: string): Promise<BlockSpec | null> 
   return b?.kind === "declarative" ? ((b.spec as BlockSpec) ?? null) : null;
 }
 
-/** ?kind=record&block=parts&ref=<id> - список версий. */
+/** ?kind=record&block=parts&ref=<id> - список версий; ?id=<версия> - одна версия целиком (посмотреть до возврата). */
 export async function GET(req: Request) {
   const u = new URL(req.url);
+  if (u.searchParams.has("id")) {
+    const rev = await getRevision(Number(u.searchParams.get("id")));
+    if (!rev) return fail("Версия не найдена", 404);
+    const denied = await guard(rev.kind, rev.kind === "record" ? String(rev.data.block ?? "") : "", false);
+    if (denied) return denied;
+    return json({ id: rev.id, at: rev.created_at, data: rev.data });
+  }
   const kind = u.searchParams.get("kind") as RevKind;
   const ref = u.searchParams.get("ref") ?? "";
   const block = u.searchParams.get("block") ?? "";

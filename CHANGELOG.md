@@ -2,6 +2,9 @@
 
 Short list of what each version added. Details (in Russian): [docs/manual.ru.md](docs/manual.ru.md).
 
+- **1.17.6** - Page editor: "Discard changes" for unsaved edits, and the admin asks before leaving a page with unsaved
+  changes (another page, another section, closing the tab). History: "View" shows an old version in the live preview,
+  on desktop or phone, before "Restore this".
 - **1.17.5** - Install code: on a server the installer first asks for a one-time code that the CMS prints to the log
   (or `INSTALL_CODE`), so whoever opens a fresh site first cannot become its owner. Not needed with `npm run dev`.
   README and AGENTS.md: the code is a snapshot, update dependencies before deploying.

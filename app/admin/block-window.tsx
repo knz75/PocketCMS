@@ -1,5 +1,6 @@
 "use client";
 import { __ } from "@/core/i18n/admin";
+import { leaveOk } from "@/core/ui/unsaved";
 import { Suspense, useState } from "react";
 import type { CanvasNode } from "@/core/canvas";
 import { clientModules } from "@/blocks/_generated/client";
@@ -143,6 +144,7 @@ function ListFormMaster({ blockId, mods, readOnly }: { blockId: string; mods: Re
   // Справа пусто, пока человек сам не выбрал запись или «+ Новая» - иначе непонятно, что он редактирует.
   const [chosen, setChosen] = useState(false);
   const openItem = (id: string | null) => {
+    if (!leaveOk()) return;
     setItemId(id);
     setChosen(true);
     setDraft(null);

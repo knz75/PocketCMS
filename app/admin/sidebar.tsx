@@ -2,6 +2,7 @@
 import { __ } from "@/core/i18n/admin";
 import { LangSwitch } from "@/core/i18n/provider";
 import Link from "next/link";
+import { leaveOk } from "@/core/ui/unsaved";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
@@ -27,7 +28,7 @@ export default function Sidebar({ site, groups, email, role, canRename }: { site
         <span className="adm-logo">{site.slice(0, 1).toUpperCase()}</span>
         <span className="adm-site">
           {canRename ? (
-            <Link href="/admin/site" className="adm-site-name" title={__("Изменить название сайта")}>
+            <Link href="/admin/site" className="adm-site-name" title={__("Изменить название сайта")} onClick={(e) => !leaveOk() && e.preventDefault()}>
               <b>{site}</b> <i>✎</i>
             </Link>
           ) : (
@@ -46,12 +47,12 @@ export default function Sidebar({ site, groups, email, role, canRename }: { site
           <div key={i} className="adm-group">
             {g.title && <div className="adm-group-h">{g.title}</div>}
             {g.items.map((it) => (
-              <Link key={it.key + it.href} href={it.href} className={cur === it.key ? "cur" : ""}>
+              <Link key={it.key + it.href} href={it.href} className={cur === it.key ? "cur" : ""} onClick={(e) => !leaveOk() && e.preventDefault()}>
                 {it.title}
               </Link>
             ))}
             {g.add && (
-              <Link href={g.add.href} className="adm-add">
+              <Link href={g.add.href} className="adm-add" onClick={(e) => !leaveOk() && e.preventDefault()}>
                 {g.add.title}
               </Link>
             )}

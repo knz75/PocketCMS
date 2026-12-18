@@ -1682,4 +1682,12 @@ export const EN: Record<string, string> = {
   "Нужен код установки": "Install code required",
   "Неверный код": "Wrong code",
   "Слишком много попыток. Подождите 15 минут": "Too many attempts. Wait 15 minutes",
+  "Посмотреть": "View",
+  "Есть несохранённые изменения. Уйти без сохранения?": "You have unsaved changes. Leave without saving?",
+  "Отменить несохранённые изменения?": "Discard unsaved changes?",
+  "Изменения отменены.": "Changes discarded.",
+  "Несохранённые изменения пропадут. Вернуть эту версию?": "Unsaved changes will be lost. Restore this version?",
+  "Отменить изменения": "Discard changes",
+  "Версия от {0}": "Version of {0}",
+  "Вернуть эту": "Restore this",
 };

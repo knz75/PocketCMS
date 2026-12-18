@@ -92,7 +92,7 @@ counts tokens and stops at a monthly limit you set.
   uploaded ones are data (`core/declarative`).
 - `core/capabilities.ts` lists what the CMS can and cannot do. The AI reads it, so it does not promise
   features that are not there.
-- 286 tests (`npm test`), each test file on its own in-memory PostgreSQL.
+- 287 tests (`npm test`), each test file on its own in-memory PostgreSQL.
 - Changing it with an AI assistant? [`AGENTS.md`](AGENTS.md) tells it what the core owns and how to extend
   it instead of rewriting (Cursor, Copilot and Codex read it; Claude Code gets it via `CLAUDE.md`).
 
@@ -106,7 +106,7 @@ over a single connection and suits small sites; use your own PostgreSQL for more
 
 ## Status
 
-v1.17.5, a one-person project, developed as time allows. The code is a snapshot of December 2026:
+v1.17.6, a one-person project, developed as time allows. The code is a snapshot of December 2026:
 before putting it online, update the dependencies (`npm outdated`, `npm audit`) - or ask your AI assistant to,
 it will find [AGENTS.md](AGENTS.md). For changes of your own, work with your AI assistant on the same
 basis; issues and feedback are welcome too.

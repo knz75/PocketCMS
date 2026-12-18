@@ -3,7 +3,8 @@ import { __ } from "@/core/i18n/admin";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FieldError, FormWindowProps } from "@/core/registry/types";
 import LivePreview from "@/core/ui/live-preview";
-import History from "@/core/ui/history";
+import History, { versionTime, type ViewedVersion } from "@/core/ui/history";
+import { useUnsaved } from "@/core/ui/unsaved";
 import type { Section, SectionType } from "@/core/sections";
 import { pagesAct } from "./list";
 import PageAi from "../page-ai";
@@ -57,14 +58,19 @@ export default function PageForm({ itemId, onApplied, onNew, onChanged }: FormWi
   const [reload, setReload] = useState(0);
   const lastReload = useRef(0);
   const restored = useRef(false);
+  const afterReload = useRef<string | null>(null);
+  // Прежняя версия из «Истории», показанная в предпросмотре до возврата.
+  const [viewing, setViewing] = useState<ViewedVersion | null>(null);
   useEffect(() => {
     // Только что сохранённая страница уже открыта - не перечитываем (остаются выбранная секция и сообщение).
     // После «Вернуть» из истории - перечитываем.
     if (itemId && itemId === current.current && reload === lastReload.current) return;
     lastReload.current = reload;
     setErrors([]);
-    setNote(restored.current ? { ok: true, text: __("Версия возвращена.") } : null);
+    setNote(restored.current ? { ok: true, text: __("Версия возвращена.") } : afterReload.current ? { ok: true, text: afterReload.current } : null);
     restored.current = false;
+    afterReload.current = null;
+    setViewing(null);
     setSel(null);
     setPicker(null);
     if (!itemId) {
@@ -82,10 +88,11 @@ export default function PageForm({ itemId, onApplied, onNew, onChanged }: FormWi
         .catch((e) => setNote({ ok: false, text: e.message }));
   }, [itemId, reload]);
 
-  // Черновик -> предпросмотр.
+  // Черновик (или открытая из «Истории» версия) -> предпросмотр.
   useEffect(() => {
+    const draft = viewing ? fromDb({ ...EMPTY, ...(viewing.data as Partial<Page>), id: p.id }) : p;
     const id = setTimeout(() => {
-      pagesAct<{ token: string }>("preview", { draft: p, token: token.current })
+      pagesAct<{ token: string }>("preview", { draft, token: token.current })
         .then((r) => {
           token.current = r.token;
           setUrl(`/admin-preview/page/${r.token}?v=${Date.now()}`);
@@ -93,7 +100,7 @@ export default function PageForm({ itemId, onApplied, onNew, onChanged }: FormWi
         .catch(() => {});
     }, 450);
     return () => clearTimeout(id);
-  }, [p]);
+  }, [p, viewing]);
 
   // Выбранная секция подсвечивается в предпросмотре (и после его перезагрузки).
   const highlight = useCallback(
@@ -120,6 +127,27 @@ export default function PageForm({ itemId, onApplied, onNew, onChanged }: FormWi
   }, [highlight, url]);
 
   const dirty = JSON.stringify(p) !== saved;
+  useUnsaved(!!p.id && dirty);
+
+  /** Бросить несохранённое: страница как на сайте. */
+  function discard() {
+    if (!confirm(__("Отменить несохранённые изменения?"))) return;
+    afterReload.current = __("Изменения отменены.");
+    setReload((n) => n + 1);
+  }
+
+  const restoredDone = () => ((restored.current = true), setReload((n) => n + 1), onChanged?.());
+  /** «Вернуть эту версию» из плашки над предпросмотром. */
+  async function restoreViewed() {
+    if (!viewing) return;
+    if (dirty && !confirm(__("Несохранённые изменения пропадут. Вернуть эту версию?"))) return;
+    setBusy(true);
+    const res = await fetch("/api/revisions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: viewing.id }) });
+    const r = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return setNote({ ok: false, text: r.error ?? __("Ошибка {0}", { 0: res.status }) });
+    restoredDone();
+  }
   const set = <K extends keyof Page>(k: K, v: Page[K]) => setP((x) => ({ ...x, [k]: v }));
   const setSections = (f: (s: Section[]) => Section[]) => setP((x) => ({ ...x, sections: f(x.sections) }));
   const err = (f: string) => errors.find((e) => e.field === f)?.message;
@@ -307,8 +335,13 @@ export default function PageForm({ itemId, onApplied, onNew, onChanged }: FormWi
                 {__("Удалить")}
               </button>
             )}
-            {p.id && <History kind="page" refId={p.id} onRestored={() => ((restored.current = true), setReload((n) => n + 1), onChanged?.())} />}
+            {p.id && <History kind="page" refId={p.id} onRestored={restoredDone} onView={setViewing} />}
             <span className="spacer" />
+            {p.id && dirty && (
+              <button type="button" className="btn" disabled={busy} onClick={discard}>
+                {__("Отменить изменения")}
+              </button>
+            )}
             <button type="button" className="btn primary" disabled={busy || (!dirty && !!p.id)} onClick={save}>
               {busy ? __("Сохраняю…") : p.id ? (dirty ? __("Сохранить") : __("Сохранено")) : __("Создать страницу")}
             </button>
@@ -323,7 +356,17 @@ export default function PageForm({ itemId, onApplied, onNew, onChanged }: FormWi
           if (typeof k === "number") (setSel(k), setPicker(null));
         }}
         toolbar={
-          p.id && p.status === "published" ? (
+          viewing ? (
+            <span className="lp-ver">
+              <span>{__("Версия от {0}", { 0: versionTime(viewing.at) })}</span>
+              <button type="button" className="btn sm primary" disabled={busy} onClick={restoreViewed}>
+                {__("Вернуть эту")}
+              </button>
+              <button type="button" className="btn sm" onClick={() => setViewing(null)}>
+                {__("Закрыть")}
+              </button>
+            </span>
+          ) : p.id && p.status === "published" ? (
             <a className="btn sm" href={pageUrl} target="_blank">
               {__("Открыть на сайте ↗")}
             </a>

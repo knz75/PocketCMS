@@ -1682,4 +1682,12 @@ export const PL: Record<string, string> = {
   "Нужен код установки": "Wymagany kod instalacji",
   "Неверный код": "Błędny kod",
   "Слишком много попыток. Подождите 15 минут": "Za dużo prób. Poczekaj 15 minut",
+  "Посмотреть": "Zobacz",
+  "Есть несохранённые изменения. Уйти без сохранения?": "Masz niezapisane zmiany. Wyjść bez zapisywania?",
+  "Отменить несохранённые изменения?": "Odrzucić niezapisane zmiany?",
+  "Изменения отменены.": "Zmiany odrzucone.",
+  "Несохранённые изменения пропадут. Вернуть эту версию?": "Niezapisane zmiany przepadną. Przywrócić tę wersję?",
+  "Отменить изменения": "Odrzuć zmiany",
+  "Версия от {0}": "Wersja z {0}",
+  "Вернуть эту": "Przywróć tę",
 };

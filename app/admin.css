@@ -306,6 +306,8 @@
 .history-pop li:last-child { border-bottom: 0; }
 .history-pop .small { font-size: 12px; margin-top: 2px; }
 .history-pop p { margin: 4px 0; }
+.history-btns { display: flex; gap: 6px; flex: none; }
+.lp-ver { display: inline-flex; align-items: center; gap: 8px; padding: 3px 4px 3px 12px; border-radius: 999px; background: #fef3c7; color: #78350f; font-size: 13px; white-space: nowrap; }
 /* Показ по расписанию */
 .sched { display: flex; flex-direction: column; }
 .sched input { width: 100%; min-width: 0; }

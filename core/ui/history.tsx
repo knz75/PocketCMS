@@ -15,7 +15,28 @@ const WHO: Record<string, string> = { rule: "правило", mail: "почта"
  * «История»: прежние версии записи, страницы, оформления или блока и кнопка «Вернуть».
  * Возврат - обычное сохранение, поэтому его тоже можно отменить отсюда же.
  */
-export default function History({ kind, refId, block, onRestored, label }: { kind: "record" | "page" | "theme" | "block"; refId: string; block?: string; onRestored: () => void; label?: string }) {
+export interface ViewedVersion {
+  id: number;
+  at: string;
+  data: Record<string, unknown>;
+}
+
+export default function History({
+  kind,
+  refId,
+  block,
+  onRestored,
+  onView,
+  label,
+}: {
+  kind: "record" | "page" | "theme" | "block";
+  refId: string;
+  block?: string;
+  onRestored: () => void;
+  /** есть - у версий кнопка «Посмотреть»: показать версию (например, в предпросмотре) до возврата */
+  onView?: (v: ViewedVersion) => void;
+  label?: string;
+}) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<number | null>(null);
@@ -59,6 +80,16 @@ export default function History({ kind, refId, block, onRestored, label }: { kin
     setErr(null);
     if (!open) void load();
   };
+  const view = async (it: Item) => {
+    setBusy(it.id);
+    setErr(null);
+    const res = await fetch(`/api/revisions?id=${it.id}`);
+    const r = await res.json().catch(() => ({}));
+    setBusy(null);
+    if (!res.ok) return setErr(r.error ?? __("Ошибка {0}", { 0: res.status }));
+    setOpen(false);
+    onView?.({ id: it.id, at: it.at, data: r.data ?? {} });
+  };
   const restore = async (it: Item) => {
     // Без подтверждения: возврат сам попадает в историю, его можно отменить тут же.
     setBusy(it.id);
@@ -90,9 +121,16 @@ export default function History({ kind, refId, block, onRestored, label }: { kin
                     {it.by ? <span className="muted"> · {WHO[it.by] ? __(WHO[it.by]) : it.by}</span> : null}
                     {it.changed.length > 0 && <div className="muted small">{__("Изменено:")} {it.changed.map((c) => __(c)).join(", ")}</div>}
                   </div>
-                  <button type="button" className="btn sm" disabled={busy !== null} onClick={() => restore(it)}>
-                    {busy === it.id ? "…" : __("Вернуть")}
-                  </button>
+                  <span className="history-btns">
+                    {onView && (
+                      <button type="button" className="btn sm" disabled={busy !== null} onClick={() => view(it)}>
+                        {__("Посмотреть")}
+                      </button>
+                    )}
+                    <button type="button" className="btn sm" disabled={busy !== null} onClick={() => restore(it)}>
+                      {busy === it.id ? "…" : __("Вернуть")}
+                    </button>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -104,4 +142,5 @@ export default function History({ kind, refId, block, onRestored, label }: { kin
   );
 }
 
+export const versionTime = (iso: string) => when(iso);
 const when = (iso: string) => new Date(iso).toLocaleString(adminLang(), { dateStyle: "short", timeStyle: "short" });
